@@ -86,7 +86,7 @@ right category to `data/config/overrides.csv`.
 ## The map
 
 - Filters: category (with counts), Google review count (10+/50+/200+), showroom brand, region, province, search, phone-only, approximate locations
-- Base map (no API key needed): **Streets** (CARTO Voyager, OpenStreetMap data, default), **Light** (CARTO), **Satellite** (Esri imagery + labels), or **Plain** vector map. A base map is offered only if its tiles load, so inside a claude.ai Artifact (which blocks external tiles) the page falls back to Plain.
+- Base map (no API key, no sign-up): **Streets** (OpenFreeMap "Liberty", default) and **Light** (OpenFreeMap "Positron") are [OpenMapTiles](https://github.com/openmaptiles/openmaptiles) vector tiles served free by [OpenFreeMap](https://openfreemap.org) and drawn with MapLibre GL (map labels follow the page's Thai/English toggle); **Satellite** (Esri imagery); or **Plain** vector boundaries. A base map is offered only if it's reachable (and, for vector tiles, the browser has WebGL); inside a claude.ai Artifact, which blocks external tiles, the page falls back to Plain.
 - Pins: colour = category, square = chain/showroom, hollow = approximate location; clusters show the category mix
 - Shading by shop count at province / district / ตำบล (auto by zoom), **people per shop** (DOPA population), coverage gaps
 - Panel: KPIs (shops, districts covered, % with phone, median reviews), shops by region, top areas, provinces with fewest shops for the population, gap list, shop list sorted by reviews/rating, **Copy list for Excel**

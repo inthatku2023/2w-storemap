@@ -200,6 +200,7 @@ JS_DETAIL = r"""
 """
 
 RATING = re.compile(r"(\d[.,]\d)")
+ICON = re.compile("[\ue000-\uf8ff]")  # Google's icon-font glyphs (accessibility, delivery…) in card text
 HOURS = re.compile(r"^(เปิด|ปิด|Open|Closed|Closes|Opens|เปิดตลอด|24 ชั่วโมง|ปิดถาวร|ปิดชั่วคราว|Permanently|Temporarily)", re.I)
 CARD_RATING = re.compile(r"(\d[.,]\d)\s*\(([\d,.]+\s*(?:K|k|พัน)?)\)")
 
@@ -213,7 +214,7 @@ def parse_status(text: str) -> str:
 
 
 def parse_card(c: dict) -> dict:
-    text = c.get("text", "")
+    text = ICON.sub("", c.get("text", ""))
     lines = [l.strip() for l in text.split("\n") if l.strip()]
     rating = reviews = None
     m = CARD_RATING.search(text)
@@ -243,6 +244,7 @@ def parse_card(c: dict) -> dict:
 
 
 def merge_detail(row: dict, d: dict, url: str):
+    d = {k: ICON.sub("", v).strip() if isinstance(v, str) else v for k, v in d.items()}
     if d.get("name"):
         row["name"] = d["name"]
     if d.get("category"):

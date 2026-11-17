@@ -58,6 +58,7 @@ REGIONS = [
 ]
 ROYIN_TO_KEY = {"Central": "C", "North": "N", "Northeast": "NE", "East": "E", "West": "W", "South": "S"}
 PRECISION = ["exact", "subdistrict", "district", "province"]
+ICON = re.compile("[\ue000-\uf8ff]")
 SHOWROOM_BRANDS = [b for b, _ in BRANDS] + ["Used / multi-brand", "Other"]
 
 
@@ -65,7 +66,7 @@ SHOWROOM_BRANDS = [b for b, _ in BRANDS] + ["Used / multi-brand", "Other"]
 def clean(v) -> str:
     if v is None or (isinstance(v, float) and math.isnan(v)):
         return ""
-    s = str(v).strip()
+    s = ICON.sub("", str(v)).strip()  # Google icon-font glyphs scraped from cards show as ▯
     return "" if s in {"-", "nan", "None"} else s
 
 
@@ -333,7 +334,8 @@ def main():
     )
     sub = dumps(subdistrict_geojson(geo))
     html = TEMPLATE.read_text(encoding="utf-8")
-    for tag, path in [("/*__LEAFLET_CSS__*/", ROOT / "vendor" / "leaflet-1.9.4.css"), ("/*__CLUSTER_CSS__*/", ROOT / "vendor" / "markercluster-1.5.3.css")]:
+    for tag, path in [("/*__LEAFLET_CSS__*/", ROOT / "vendor" / "leaflet-1.9.4.css"), ("/*__CLUSTER_CSS__*/", ROOT / "vendor" / "markercluster-1.5.3.css"),
+                      ("/*__MAPLIBRE_CSS__*/", ROOT / "vendor" / "maplibre-gl-5.24.0.css")]:
         html = html.replace(tag, path.read_text(encoding="utf-8"))
     html = html.replace("/*__DATA__*/null", dumps(payload).replace("</", "<\\/"))
     OUT_ARTIFACT.parent.mkdir(parents=True, exist_ok=True)
