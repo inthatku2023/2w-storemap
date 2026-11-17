@@ -19,7 +19,8 @@ scripts/build.py          →  classify + place on map → index.html     (GitHu
 
 ```bash
 pip install -r requirements.txt
-python -m playwright install chromium
+# no browser download needed: it uses the Microsoft Edge / Chrome installed on the PC
+# (add --browser chrome to force Chrome)
 
 # pilot: one province, browser visible
 python scraper/scrape_gmaps.py --provinces นครนายก --show

@@ -13,7 +13,9 @@ and re-run the same command to resume.
 
 Setup (once):
     pip install -r requirements.txt
-    python -m playwright install chromium
+No browser download is needed: the scraper drives the Microsoft Edge or Google
+Chrome already installed on the PC (--browser auto tries Edge, then Chrome,
+then Playwright's own Chromium if `python -m playwright install chromium` worked).
 
 Try it on one province first:
     python scraper/scrape_gmaps.py --provinces "นครนายก" --show
@@ -71,6 +73,13 @@ FIELDS = ["place_key", "name", "gmaps_category", "rating", "reviews", "phone", "
 CAP = 110          # a search returning at least this many places is treated as capped
 END_MARKERS = ["You've reached the end of the list", "คุณได้ดูถึงจุดสิ้นสุดของรายการแล้ว",
                "ถึงจุดสิ้นสุดของรายการแล้ว"]
+
+
+def rel(path: Path) -> str:
+    try:
+        return str(path.resolve().relative_to(ROOT))
+    except ValueError:
+        return str(path)
 
 
 # --------------------------------------------------------------------------- areas
@@ -399,10 +408,10 @@ class Scraper:
 
         areas = load_areas(self.a.provinces, self.a.districts)
         kws = self.a.keywords or KEYWORDS
-        print(f"{len(areas)} districts × {len(kws)} keywords → {self.out.relative_to(ROOT)}")
+        print(f"{len(areas)} districts × {len(kws)} keywords → {rel(self.out)}")
         print(f"(already done: {len(self.done)} searches, {len(self.seen)} places)\n")
         async with async_playwright() as p:
-            browser = await p.chromium.launch(headless=not self.a.show)
+            browser = await launch_browser(p, self.a.browser, headless=not self.a.show)
             ctx = await browser.new_context(locale="th-TH", timezone_id="Asia/Bangkok",
                                             viewport={"width": 1280, "height": 900},
                                             geolocation=None)
@@ -418,10 +427,31 @@ class Scraper:
             finally:
                 await browser.close()
                 self.fh.close()
-        print(f"\nDone. {self.n_new} new places this run; {len(self.seen)} in {self.out.relative_to(ROOT)}")
+        print(f"\nDone. {self.n_new} new places this run; {len(self.seen)} in {rel(self.out)}")
+
+
+async def launch_browser(p, choice: str, headless: bool):
+    """Use an installed browser (Edge/Chrome) so no Playwright download is needed.
+    Corporate networks often block that download."""
+    order = {"auto": ["msedge", "chrome", "chromium"]}.get(choice, [choice])
+    errors = []
+    for ch in order:
+        try:
+            b = await p.chromium.launch(headless=headless, channel=None if ch == "chromium" else ch)
+            print(f"Browser: {ch}")
+            return b
+        except Exception as e:
+            errors.append(f"  {ch}: {str(e).splitlines()[0][:160]}")
+    sys.exit("Could not start a browser:\n" + "\n".join(errors) +
+             "\nInstall Microsoft Edge or Google Chrome, or run: python -m playwright install chromium")
 
 
 def main():
+    for stream in (sys.stdout, sys.stderr):  # Thai text on Windows consoles / redirected output
+        try:
+            stream.reconfigure(encoding="utf-8", errors="replace")
+        except Exception:
+            pass
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--provinces", nargs="*", help="Thai or English province names (default: all 77)")
     ap.add_argument("--districts", nargs="*", help="limit to these อำเภอ/เขต names")
@@ -438,6 +468,8 @@ def main():
     ap.add_argument("--resume-latest", action="store_true",
                     help="append to the newest gmaps_shops_*.csv instead of starting today's file")
     ap.add_argument("--show", action="store_true", help="show the browser window")
+    ap.add_argument("--browser", choices=["auto", "msedge", "chrome", "chromium"], default="auto",
+                    help="installed browser to drive (default: Edge, then Chrome, then Playwright's Chromium)")
     ap.add_argument("--debug", action="store_true", help="save screenshots/HTML when a page can't be read")
     args = ap.parse_args()
     try:
