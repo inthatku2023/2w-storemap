@@ -20,8 +20,14 @@ then Playwright's own Chromium if `python -m playwright install chromium` worked
 Try it on one province first:
     python scraper/scrape_gmaps.py --provinces "นครนายก" --show
 
-Whole country (takes many hours; leave it running, it resumes):
-    python scraper/scrape_gmaps.py
+Whole country (leave it running; Ctrl+C and re-run the same command to resume):
+    python scraper/scrape_gmaps.py --workers 3
+
+Faster: split the districts over several PCs / networks (each writes its own
+file, build.py merges them):
+    PC 1:  python scraper/scrape_gmaps.py --workers 3 --shard 1/3
+    PC 2:  python scraper/scrape_gmaps.py --workers 3 --shard 2/3
+    PC 3:  python scraper/scrape_gmaps.py --workers 3 --shard 3/3
 
 Then build the map:
     python scripts/build.py
@@ -262,13 +268,34 @@ def merge_detail(row: dict, d: dict, url: str):
 
 
 # --------------------------------------------------------------------------- browser
+class Blocked(Exception):
+    """Google showed its 'unusual traffic' / CAPTCHA page."""
+
+
+BLOCK_TEXT = re.compile(r"unusual traffic|การเข้าชมที่ผิดปกติ|ระบบของเราตรวจพบการเข้าชม|not a robot|ไม่ใช่โปรแกรมอัตโนมัติ", re.I)
+
+
+async def check_blocked(page):
+    if "/sorry/" in page.url:
+        raise Blocked()
+    try:
+        txt = await page.evaluate("() => document.body ? document.body.innerText.slice(0, 2000) : ''")
+    except Exception:
+        return
+    if BLOCK_TEXT.search(txt or ""):
+        raise Blocked()
+
+
 class Scraper:
     def __init__(self, args):
         self.a = args
         today = dt.date.today().isoformat()
         OUT_DIR.mkdir(parents=True, exist_ok=True)
-        existing = sorted(OUT_DIR.glob("gmaps_shops_*.csv"))
-        self.out = Path(args.out) if args.out else (existing[-1] if args.resume_latest and existing else OUT_DIR / f"gmaps_shops_{today}.csv")
+        # --shard k/N writes its own file (…_part2of3.csv); build.py merges every gmaps_shops_*.csv
+        suffix = f"_part{args.shard[0]}of{args.shard[1]}" if args.shard else ""
+        existing = sorted(f for f in OUT_DIR.glob(f"gmaps_shops_*{suffix}.csv") if suffix or "_part" not in f.name)
+        self.out = Path(args.out) if args.out else (existing[-1] if args.resume_latest and existing
+                                                    else OUT_DIR / f"gmaps_shops_{today}{suffix}.csv")
         self.progress_path = self.out.with_suffix(".progress.json")
         self.done: set[str] = set(json.load(open(self.progress_path))) if self.progress_path.exists() else set()
         self.seen: set[str] = set()
@@ -281,12 +308,28 @@ class Scraper:
         if new:
             self.w.writeheader()
         self.n_new = 0
+        self.block_until = 0.0
+        self.n_blocks = 0
 
     def save_progress(self, key: str):
         self.done.add(key)
         tmp = self.progress_path.with_suffix(".tmp")
         json.dump(sorted(self.done), open(tmp, "w"), ensure_ascii=False)
         tmp.replace(self.progress_path)
+
+    async def wait_unblocked(self):
+        loop = asyncio.get_running_loop()
+        while loop.time() < self.block_until:
+            await asyncio.sleep(min(30, self.block_until - loop.time()))
+
+    def on_blocked(self, who: str):
+        loop = asyncio.get_running_loop()
+        if loop.time() >= self.block_until:  # first worker to notice sets the cooldown for everyone
+            self.n_blocks += 1
+            mins = self.a.cooldown * min(self.n_blocks, 4)
+            self.block_until = loop.time() + mins * 60
+            print(f"\n  !! {who}Google is showing its 'unusual traffic' page. All workers pause {mins:.0f} min. "
+                  f"(With --show you can solve the CAPTCHA in the window. If this keeps happening, use fewer --workers.)\n")
 
     async def pause(self, lo=None, hi=None):
         await asyncio.sleep(random.uniform(lo or self.a.delay_min, hi or self.a.delay_max))
@@ -306,10 +349,12 @@ class Scraper:
     async def search(self, page, q: str) -> tuple[list[dict], bool]:
         url = f"https://www.google.com/maps/search/{urllib.parse.quote(q)}?hl={self.a.hl}"
         await page.goto(url, wait_until="domcontentloaded", timeout=60000)
+        await check_blocked(page)
         await self.consent(page)
         try:
             await page.wait_for_selector('div[role="feed"], h1', timeout=20000)
         except Exception:
+            await check_blocked(page)
             await self.dump(page, "no_results")
             return [], False
         if not await page.query_selector('div[role="feed"]'):
@@ -353,10 +398,13 @@ class Scraper:
         try:
             await page.goto(row["_href"] + ("&" if "?" in row["_href"] else "?") + f"hl={self.a.hl}",
                             wait_until="domcontentloaded", timeout=45000)
+            await check_blocked(page)
             await page.wait_for_selector("h1", timeout=15000)
             await page.wait_for_timeout(800)
             d = await page.evaluate(JS_DETAIL)
             merge_detail(row, d, page.url)
+        except Blocked:
+            raise
         except Exception as e:  # keep the card data
             print(f"      ! detail failed for {row['name'][:40]}: {type(e).__name__}")
 
@@ -381,49 +429,76 @@ class Scraper:
             self.n_new += 1
         self.fh.flush()
 
-    async def run_query(self, page, dpage, kw, area, tam=None) -> bool:
+    async def run_query(self, page, dpage, kw, area, tam=None, who="") -> bool:
         key = f"{area['code']}|{kw}|{tam or ''}"
         if key in self.done:
             return False
         q = query_text(kw, area, tam)
-        try:
-            rows, capped = await self.search(page, q)
-        except Exception as e:
-            print(f"    ! {q}: {type(e).__name__}: {str(e)[:120]}")
-            await self.pause(5, 10)
+        for attempt in range(4):
+            await self.wait_unblocked()
+            try:
+                rows, capped = await self.search(page, q)
+                fresh = [r for r in rows if r["place_key"] not in self.seen]
+                want = {"all": fresh, "missing": [r for r in fresh if not r["phone"] or not r["gmaps_category"]], "none": []}[self.a.details]
+                for r in want:
+                    await self.wait_unblocked()
+                    await self.detail(dpage, r)
+                    await self.pause(0.6, 1.6)
+                break
+            except Blocked:
+                self.on_blocked(who)
+            except Exception as e:
+                print(f"    {who}! {q}: {type(e).__name__}: {str(e)[:120]}")
+                await self.pause(5, 10)
+                return False
+        else:
+            print(f"    {who}! {q}: still blocked, skipped (re-run later to retry)")
             return False
-        fresh = [r for r in rows if r["place_key"] not in self.seen]
-        want = {"all": fresh, "missing": [r for r in fresh if not r["phone"] or not r["gmaps_category"]], "none": []}[self.a.details]
-        for r in want:
-            await self.detail(dpage, r)
-            await self.pause(0.6, 1.6)
         self.write(rows, kw, area, tam)
         self.save_progress(key)
-        print(f"    {q}: {len(rows)} places, {len(fresh)} new{' (capped)' if capped else ''}  [total new {self.n_new}]")
+        print(f"    {who}{q}: {len(rows)} places, {len(fresh)} new{' (capped)' if capped else ''}  [total new {self.n_new}]")
         await self.pause()
         return capped
+
+    async def worker(self, n: int, browser, queue: asyncio.Queue, kws, total: int):
+        who = f"[w{n}] " if self.a.workers > 1 else ""
+        ctx = await browser.new_context(locale="th-TH", timezone_id="Asia/Bangkok",
+                                        viewport={"width": 1280, "height": 900})
+        page, dpage = await ctx.new_page(), await ctx.new_page()
+        await asyncio.sleep(n * 4)  # stagger the start
+        try:
+            while True:
+                try:
+                    i, area = queue.get_nowait()
+                except asyncio.QueueEmpty:
+                    return
+                print(f"{who}[{i}/{total}] {area['pro']} / {area['amp']}")
+                for kw in kws:
+                    capped = await self.run_query(page, dpage, kw, area, who=who)
+                    if capped and self.a.split_capped:
+                        for tam in area["subs"]:
+                            await self.run_query(page, dpage, kw, area, tam, who=who)
+        finally:
+            await ctx.close()
 
     async def run(self):
         from playwright.async_api import async_playwright
 
         areas = load_areas(self.a.provinces, self.a.districts)
+        if self.a.shard:
+            k, n = self.a.shard
+            areas = areas[k - 1::n]
         kws = self.a.keywords or KEYWORDS
-        print(f"{len(areas)} districts × {len(kws)} keywords → {rel(self.out)}")
+        print(f"{len(areas)} districts × {len(kws)} keywords, {self.a.workers} worker(s) → {rel(self.out)}"
+              + (f"  (shard {self.a.shard[0]} of {self.a.shard[1]})" if self.a.shard else ""))
         print(f"(already done: {len(self.done)} searches, {len(self.seen)} places)\n")
+        queue: asyncio.Queue = asyncio.Queue()
+        for i, a in enumerate(areas, 1):
+            queue.put_nowait((i, a))
         async with async_playwright() as p:
             browser = await launch_browser(p, self.a.browser, headless=not self.a.show)
-            ctx = await browser.new_context(locale="th-TH", timezone_id="Asia/Bangkok",
-                                            viewport={"width": 1280, "height": 900},
-                                            geolocation=None)
-            page, dpage = await ctx.new_page(), await ctx.new_page()
             try:
-                for i, area in enumerate(areas, 1):
-                    print(f"[{i}/{len(areas)}] {area['pro']} / {area['amp']}")
-                    for kw in kws:
-                        capped = await self.run_query(page, dpage, kw, area)
-                        if capped and self.a.split_capped:
-                            for tam in area["subs"]:
-                                await self.run_query(page, dpage, kw, area, tam)
+                await asyncio.gather(*(self.worker(w + 1, browser, queue, kws, len(areas)) for w in range(self.a.workers)))
             finally:
                 await browser.close()
                 self.fh.close()
@@ -444,6 +519,13 @@ async def launch_browser(p, choice: str, headless: bool):
             errors.append(f"  {ch}: {str(e).splitlines()[0][:160]}")
     sys.exit("Could not start a browser:\n" + "\n".join(errors) +
              "\nInstall Microsoft Edge or Google Chrome, or run: python -m playwright install chromium")
+
+
+def parse_shard(v: str):
+    m = re.fullmatch(r"(\d+)/(\d+)", v.strip())
+    if not m or not 1 <= int(m.group(1)) <= int(m.group(2)):
+        raise argparse.ArgumentTypeError("use K/N, e.g. 1/3")
+    return int(m.group(1)), int(m.group(2))
 
 
 def main():
@@ -467,6 +549,11 @@ def main():
     ap.add_argument("--out", help="output CSV (default: data/raw/gmaps/gmaps_shops_<today>.csv)")
     ap.add_argument("--resume-latest", action="store_true",
                     help="append to the newest gmaps_shops_*.csv instead of starting today's file")
+    ap.add_argument("--workers", type=int, default=3,
+                    help="parallel browser workers in this process (default 3; more = faster but more likely to be blocked)")
+    ap.add_argument("--shard", type=parse_shard, metavar="K/N",
+                    help="run only part K of N of the districts, e.g. 1/3 on PC 1, 2/3 on PC 2 … (each writes its own file)")
+    ap.add_argument("--cooldown", type=float, default=10, help="minutes to pause when Google blocks (default 10, grows on repeats)")
     ap.add_argument("--show", action="store_true", help="show the browser window")
     ap.add_argument("--browser", choices=["auto", "msedge", "chrome", "chromium"], default="auto",
                     help="installed browser to drive (default: Edge, then Chrome, then Playwright's Chromium)")

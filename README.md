@@ -25,10 +25,21 @@ pip install -r requirements.txt
 # pilot: one province, browser visible
 python scraper/scrape_gmaps.py --provinces นครนายก --show
 
-# whole country: 928 districts × 4 keywords; takes many hours, safe to stop and re-run (it resumes)
-python scraper/scrape_gmaps.py
-python scraper/scrape_gmaps.py --resume-latest   # continue the same file on another day
+# whole country: 928 districts × 4 keywords, 3 parallel workers (default); Ctrl+C and re-run to resume
+python scraper/scrape_gmaps.py --workers 3
+python scraper/scrape_gmaps.py --workers 3 --resume-latest   # continue the same file on another day
 ```
+
+**Going faster**
+
+| | How | Notes |
+|---|---|---|
+| More workers on one PC | `--workers 4` | Each worker is a separate browser context pulling districts from a shared queue. All use the same internet connection, so more than ~4 makes Google's "unusual traffic" block likely. |
+| Split across PCs | PC 1 `--shard 1/3`, PC 2 `--shard 2/3`, PC 3 `--shard 3/3` | Each PC takes every 3rd district and writes `gmaps_shops_<date>_partKofN.csv`; copy all files into `data/raw/gmaps/` and `build.py` merges them. Different networks (office / home / 4G) = less blocking. |
+| Fewer page visits | `--details none` | List cards only; fastest, but some shops will miss phone/category. |
+
+If Google shows its "unusual traffic" page, all workers pause (`--cooldown`, default 10 min, longer on repeats) and retry;
+with `--show` you can solve the CAPTCHA in the window.
 
 For every อำเภอ/เขต it searches `ร้านซ่อมมอเตอร์ไซค์`, `อะไหล่มอเตอร์ไซค์`, `โชว์รูมรถจักรยานยนต์` and `ร้านยางมอเตอร์ไซค์`,
 scrolls the full result list, and saves per shop:
