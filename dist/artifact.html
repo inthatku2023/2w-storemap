@@ -948,6 +948,8 @@ button.srow:hover .snm { color: var(--accent); text-decoration: underline; }
 .z-near .pin.sq { width: 21px; height: 21px; border-radius: 5px; }
 .z-near .pin.mi { width: 24px; height: 24px; }
 .pin:hover { transform: scale(1.25); }
+#map.tiles .pin { box-shadow: 0 0 0 2px #fff, 0 1px 4px rgba(0,0,0,.5); }
+#map.tiles .pin.ap { box-shadow: inset 0 0 0 2.5px var(--c), 0 0 0 2px #fff, 0 1px 4px rgba(0,0,0,.45); }
 
 .cl { display: grid; place-items: center; border-radius: 50%; box-shadow: 0 1px 4px rgba(0,0,0,.3); }
 .cl span { width: calc(100% - 10px); height: calc(100% - 10px); border-radius: 50%; background: var(--panel); display: grid; place-items: center; font: 600 12px/1 var(--f-mono); color: var(--ink); font-variant-numeric: tabular-nums; }
@@ -1151,6 +1153,15 @@ button.srow:hover .snm { color: var(--accent); text-decoration: underline; }
     <details class="mapctl" id="mapctl" open>
       <summary data-i18n="layers">Map layers</summary>
       <div class="mapctl-body">
+        <div class="field" id="base-row" hidden>
+          <span class="label" data-i18n="baseMap">Base map</span>
+          <div class="seg sm" id="base" role="group">
+            <button type="button" data-v="streets" aria-pressed="false" data-i18n="bStreets" hidden>Streets</button>
+            <button type="button" data-v="light" aria-pressed="false" data-i18n="bLight" hidden>Light</button>
+            <button type="button" data-v="sat" aria-pressed="false" data-i18n="bSat" hidden>Satellite</button>
+            <button type="button" data-v="plain" aria-pressed="false" data-i18n="bPlain">Plain</button>
+          </div>
+        </div>
         <div class="field">
           <label class="label" for="metric" data-i18n="colorBy">Color areas by</label>
           <select id="metric">
@@ -1169,9 +1180,8 @@ button.srow:hover .snm { color: var(--accent); text-decoration: underline; }
         </div>
         <label class="toggle"><input type="checkbox" id="lyr-shade" checked> <span data-i18n="shade">Shade by shop count</span></label>
         <label class="toggle"><input type="checkbox" id="lyr-gap"> <span data-i18n="gapToggle">Highlight gaps (0 shops)</span></label>
-        <label class="toggle"><input type="checkbox" id="lyr-names" checked> <span data-i18n="names">Area names</span></label>
+        <label class="toggle" id="names-row"><input type="checkbox" id="lyr-names" checked> <span data-i18n="names">Area names</span></label>
         <label class="toggle"><input type="checkbox" id="lyr-cluster" checked> <span data-i18n="cluster">Group nearby pins</span></label>
-        <label class="toggle" id="street-row" hidden><input type="checkbox" id="lyr-street"> <span data-i18n="street">Street map</span></label>
       </div>
     </details>
     <button class="btn mapreset" id="map-reset" type="button" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7"></path><path d="M3 4v5h5"></path></svg><span id="map-reset-label">Reset filters</span></button>
@@ -1206,7 +1216,8 @@ const T = {
     reset: "Reset filters", snapshot: "Snapshot", byRegion: "Shops by region", topAreas: "Top areas",
     shops: "Shops", copy: "Copy list for Excel", about: "About the data", sortRev: "Most reviewed", sortRate: "Top rated", sortArea: "By area",
     loading: "Loading map…", layers: "Map layers", shadeBy: "Shade by", lvlAuto: "Auto", lvlP: "Province", lvlD: "District", lvlT: "Sub-district",
-    shade: "Shade by shop count", gapToggle: "Highlight gaps (0 shops)", names: "Area names", cluster: "Group nearby pins", street: "Street map",
+    shade: "Shade by shop count", gapToggle: "Highlight gaps (0 shops)", names: "Area names", cluster: "Group nearby pins",
+    baseMap: "Base map", bStreets: "Streets", bLight: "Light", bSat: "Satellite", bPlain: "Plain",
     allProv: "All provinces", nProv: n => `${n} provinces`,
     kShops: "shops", kDist: "districts with a shop", kPhone: "have a phone number", kRev: "median Google reviews",
     asof: d => `Google Maps, ${d}`, demoTag: "DEMO DATA",
@@ -1252,7 +1263,8 @@ const T = {
     reset: "ล้างตัวกรอง", snapshot: "ภาพรวม", byRegion: "จำนวนร้านตามภูมิภาค", topAreas: "พื้นที่ที่มีร้านมากที่สุด",
     shops: "รายชื่อร้าน", copy: "คัดลอกรายชื่อไป Excel", about: "เกี่ยวกับข้อมูล", sortRev: "รีวิวมากสุด", sortRate: "คะแนนสูงสุด", sortArea: "ตามพื้นที่",
     loading: "กำลังโหลดแผนที่…", layers: "ชั้นข้อมูลแผนที่", shadeBy: "แรเงาตาม", lvlAuto: "อัตโนมัติ", lvlP: "จังหวัด", lvlD: "อำเภอ", lvlT: "ตำบล",
-    shade: "แรเงาตามจำนวนร้าน", gapToggle: "ไฮไลต์พื้นที่ว่าง (0 ร้าน)", names: "ชื่อพื้นที่", cluster: "รวมหมุดที่อยู่ใกล้กัน", street: "แผนที่ถนน",
+    shade: "แรเงาตามจำนวนร้าน", gapToggle: "ไฮไลต์พื้นที่ว่าง (0 ร้าน)", names: "ชื่อพื้นที่", cluster: "รวมหมุดที่อยู่ใกล้กัน",
+    baseMap: "แผนที่ฐาน", bStreets: "ถนน", bLight: "เรียบ", bSat: "ดาวเทียม", bPlain: "ไม่มีพื้นหลัง",
     allProv: "ทุกจังหวัด", nProv: n => `${n} จังหวัด`,
     kShops: "ร้าน", kDist: "อำเภอที่มีร้าน", kPhone: "มีเบอร์โทร", kRev: "ค่ามัธยฐานรีวิว Google",
     asof: d => `Google Maps ${d}`, demoTag: "ข้อมูลตัวอย่าง",
@@ -1318,7 +1330,7 @@ const BRANDS_PRESENT = D.brands.filter(b => S.some(s => s.brand === b));
 const DEFAULT = () => ({ cats: CATS.filter(c => present.has(c)), minRev: 0, brands: [], regions: [], provs: [], q: "", approx: true, phone: false });
 let st = DEFAULT();
 let lang = "th";
-let view = { lvl: "auto", rank: "p", gap: false, names: true, metric: "count", sort: "rev" };
+let view = { lvl: "auto", rank: "p", gap: false, names: true, metric: "count", sort: "rev", base: "streets" };
 const PP = D.pop.prov, DPOP = D.pop.dist || {};
 const HAS_DPOP = Object.keys(DPOP).length > 0;
 const LS = "2w-map-v1";
@@ -1426,10 +1438,10 @@ function areaStyle(f, lvl) {
   let fill = C.land, op = streetOn ? 0 : 1;
   if (metricOn(lvl)) {
     const v = metricVal(lvl, codeOf(f, lvl));
-    if (v != null && BRK.length) { fill = C.opp[classOf(v)]; op = streetOn ? 0.6 : 0.95; }
-  } else if (shade && n > 0) { fill = C.ramp[binOf(n, lvl)]; op = streetOn ? 0.55 : 0.92; }
-  if (view.gap && n === 0 && sc) { fill = C.gap; op = C.gapOp; }
-  if (!sc) op *= 0.35;
+    if (v != null && BRK.length) { fill = C.opp[classOf(v)]; op = streetOn ? 0.5 : 0.95; }
+  } else if (shade && n > 0) { fill = C.ramp[binOf(n, lvl)]; op = streetOn ? 0.4 : 0.92; }
+  if (view.gap && n === 0 && sc) { fill = C.gap; op = streetOn ? Math.min(C.gapOp, 0.4) : C.gapOp; }
+  if (!sc) { if (streetOn) { fill = C.land; op = 0.6; } else op *= 0.35; }  // wash out areas outside the filter
   const selProv = lvl === "p" && st.provs.includes(f.properties.c);
   return { fillColor: fill, fillOpacity: op, color: selProv ? C.accent : lvl === "p" ? C.prov : C.area, weight: selProv ? 2.2 : lvl === "p" ? 0.8 : lvl === "d" ? 0.6 : 0.4, opacity: 1 };
 }
@@ -1485,7 +1497,7 @@ function loadSub() {
 }
 function refreshLabels() {
   labelLayer.clearLayers();
-  if (!view.names || curLvl === "p") return;
+  if (!view.names || curLvl === "p" || streetOn) return;  // street tiles carry their own place names
   const z = map.getZoom();
   if ((curLvl === "d" && z < 8.5) || (curLvl === "t" && z < 11)) return;
   const b = map.getBounds(), feats = curLvl === "d" ? D.districts.features : SUB ? SUB.features : [];
@@ -1577,20 +1589,45 @@ map.on("popupopen", e => {
 map.on("zoomend", () => { $("map").classList.toggle("z-near", map.getZoom() >= 12); applyLevel(); });
 map.on("moveend", refreshLabels);
 
-const tileUrl = () => `https://{s}.basemaps.cartocdn.com/${isDark() ? "dark_all" : "light_all"}/{z}/{x}/{y}{r}.png`;
-(() => {
-  const img = new Image(); let done = false;
-  img.onload = () => { if (!done) { done = true; $("street-row").hidden = false; } };
-  img.onerror = () => { done = true; };
-  setTimeout(() => { done = true; }, 6000);
-  img.src = "https://a.basemaps.cartocdn.com/light_all/6/50/30.png";
-})();
-$("lyr-street").addEventListener("change", e => {
-  streetOn = e.target.checked;
-  if (streetOn) { streetLayer = L.tileLayer(tileUrl(), { subdomains: "abcd", maxZoom: 19, attribution: "© OpenStreetMap contributors © CARTO" }).addTo(map); map.setMaxZoom(18); }
-  else if (streetLayer) { map.removeLayer(streetLayer); streetLayer = null; map.setMaxZoom(17); }
-  styleAll();
+/* base maps without API keys. Each is offered only if a probe tile loads (a claude.ai Artifact blocks them all → plain vector map). */
+const BASES = {
+  streets: { url: () => "https://tile.openstreetmap.org/{z}/{x}/{y}.png", max: 19,
+             attr: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors', probe: "https://tile.openstreetmap.org/6/50/30.png" },
+  light: { url: () => `https://{s}.basemaps.cartocdn.com/${isDark() ? "dark_all" : "light_all"}/{z}/{x}/{y}{r}.png`, sub: "abcd", max: 19,
+           attr: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors © <a href="https://carto.com/attributions">CARTO</a>', probe: "https://a.basemaps.cartocdn.com/light_all/6/50/30.png" },
+  sat: { url: () => "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", max: 19,
+         attr: "Imagery © Esri, Maxar, Earthstar Geographics", probe: "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/6/30/50",
+         labels: "https://{s}.basemaps.cartocdn.com/rastertiles/voyager_only_labels/{z}/{x}/{y}{r}.png" },
+};
+const BASE_ORDER = ["streets", "light", "sat"];
+const baseOk = {};
+let labelTiles = null;
+map.createPane("tileLabelPane").style.zIndex = 386;
+map.getPane("tileLabelPane").style.pointerEvents = "none";
+const effBase = () => view.base !== "plain" && baseOk[view.base] ? view.base : view.base === "plain" ? "plain" : BASE_ORDER.find(b => baseOk[b]) || "plain";
+function applyBase() {
+  if (streetLayer) { map.removeLayer(streetLayer); streetLayer = null; }
+  if (labelTiles) { map.removeLayer(labelTiles); labelTiles = null; }
+  const b = effBase(), cfg = BASES[b];
+  streetOn = !!cfg;
+  if (cfg) {
+    streetLayer = L.tileLayer(cfg.url(), { subdomains: cfg.sub || "abc", maxZoom: cfg.max, attribution: cfg.attr, detectRetina: false }).addTo(map);
+    if (cfg.labels && baseOk.light) labelTiles = L.tileLayer(cfg.labels, { pane: "tileLabelPane", subdomains: "abcd", maxZoom: cfg.max }).addTo(map);
+  }
+  map.setMaxZoom(cfg ? cfg.max : 17);
+  $("map").classList.toggle("tiles", streetOn);
+  $("base").querySelectorAll("button").forEach(x => { x.hidden = x.dataset.v !== "plain" && !baseOk[x.dataset.v]; x.setAttribute("aria-pressed", x.dataset.v === b); });
+  $("base-row").hidden = !BASE_ORDER.some(k => baseOk[k]);
+  $("names-row").hidden = streetOn;
+  styleAll(); refreshLabels();
+}
+BASE_ORDER.forEach(k => {
+  const img = new Image();
+  const t0 = setTimeout(() => { img.src = ""; }, 6000);
+  img.onload = () => { clearTimeout(t0); baseOk[k] = true; applyBase(); };
+  img.src = BASES[k].probe;
 });
+$("base").addEventListener("click", e => { const b = e.target.closest("[data-v]"); if (!b) return; view.base = b.dataset.v; applyBase(); save(); });
 function drawPins() {
   const ms = markers.filter(m => match(m._s));
   pinLayer.clearLayers();
@@ -1876,7 +1913,7 @@ document.addEventListener("mousemove", e => {
   tip.style.left = Math.min(e.clientX + 14, innerWidth - r.width - 8) + "px";
   tip.style.top = Math.min(e.clientY + 14, innerHeight - r.height - 8) + "px";
 });
-const restyle = () => requestAnimationFrame(() => { readTokens(); styleAll(); if (streetLayer) streetLayer.setUrl(tileUrl()); });
+const restyle = () => requestAnimationFrame(() => { readTokens(); styleAll(); if (streetLayer && BASES[effBase()]) streetLayer.setUrl(BASES[effBase()].url()); });
 mq.addEventListener ? mq.addEventListener("change", restyle) : mq.addListener(restyle);
 new MutationObserver(restyle).observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
 if (window.matchMedia("(max-width: 820px)").matches) $("mapctl").removeAttribute("open");
