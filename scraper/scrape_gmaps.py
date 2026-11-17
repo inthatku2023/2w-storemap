@@ -1,0 +1,451 @@
+#!/usr/bin/env python3
+"""Scrape motorcycle shops in Thailand from Google Maps (run on your own PC).
+
+For every district (อำเภอ / เขต, 928 in total) and every keyword it opens a
+Google Maps search, scrolls the result list to the end and records each place:
+
+    name, Google category, rating, review count, phone, address, lat/lon,
+    website, Google Maps link, open/closed status
+
+Results are appended to data/raw/gmaps/gmaps_shops_<date>.csv as it goes, and
+finished searches are remembered in a .progress file, so you can stop (Ctrl+C)
+and re-run the same command to resume.
+
+Setup (once):
+    pip install -r requirements.txt
+    python -m playwright install chromium
+
+Try it on one province first:
+    python scraper/scrape_gmaps.py --provinces "นครนายก" --show
+
+Whole country (takes many hours; leave it running, it resumes):
+    python scraper/scrape_gmaps.py
+
+Then build the map:
+    python scripts/build.py
+
+Notes
+- Google caps each search at ~120 results. When a district hits the cap the
+  scraper re-runs that keyword per sub-district (ตำบล/แขวง) to get the rest.
+- `--details missing` (default) opens a place page only when the list card has
+  no phone number or no category. `--details all` opens every place (slow, most complete);
+  `--details none` uses list cards only (fastest).
+- Be polite: keep the default delays. Scraping Google Maps is against Google's
+  Terms of Service; the official alternative is the Places API. Use the data
+  for internal market analysis only.
+- If Google changes its page layout and nothing is captured, run with
+  `--show --debug` and send the files in scraper/debug/ to whoever maintains
+  this script.
+"""
+from __future__ import annotations
+
+import argparse
+import asyncio
+import csv
+import datetime as dt
+import json
+import random
+import re
+import sys
+import urllib.parse
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+GEO = ROOT / "data" / "geo"
+OUT_DIR = ROOT / "data" / "raw" / "gmaps"
+DEBUG_DIR = ROOT / "scraper" / "debug"
+
+# Searches per district. Each one returns up to ~120 places; duplicates across
+# keywords are merged by Google's place id.
+KEYWORDS = [
+    "ร้านซ่อมมอเตอร์ไซค์",
+    "อะไหล่มอเตอร์ไซค์",
+    "โชว์รูมรถจักรยานยนต์",
+    "ร้านยางมอเตอร์ไซค์",
+]
+
+FIELDS = ["place_key", "name", "gmaps_category", "rating", "reviews", "phone", "address",
+          "lat", "lon", "website", "gmaps_url", "status", "keyword", "query_province",
+          "query_district", "query_subdistrict", "detail_scraped", "scraped_at"]
+
+CAP = 110          # a search returning at least this many places is treated as capped
+END_MARKERS = ["You've reached the end of the list", "คุณได้ดูถึงจุดสิ้นสุดของรายการแล้ว",
+               "ถึงจุดสิ้นสุดของรายการแล้ว"]
+
+
+# --------------------------------------------------------------------------- areas
+def load_areas(provinces: list[str] | None, districts: list[str] | None):
+    dist_fc = json.load(open(GEO / "districts.geojson", encoding="utf-8"))
+    sub_fc = json.load(open(GEO / "subdistricts.geojson", encoding="utf-8"))
+    subs: dict[str, list[str]] = {}
+    for f in sub_fc["features"]:
+        p = f["properties"]
+        subs.setdefault(p["amp_code"], []).append(p["tam_th"])
+    areas = []
+    for f in dist_fc["features"]:
+        p = f["properties"]
+        if provinces and p["pro_th"] not in provinces and p["pro_en"] not in provinces:
+            continue
+        if districts and p["amp_th"] not in districts and p["amp_en"] not in districts:
+            continue
+        areas.append(dict(code=p["amp_code"], pro=p["pro_th"], amp=p["amp_th"],
+                          subs=sorted(subs.get(p["amp_code"], []))))
+    areas.sort(key=lambda a: a["code"])
+    return areas
+
+
+def query_text(kw: str, a: dict, tam: str | None = None) -> str:
+    bkk = a["pro"] == "กรุงเทพมหานคร"
+    amp = ("เขต" if bkk else "อำเภอ") + a["amp"]
+    prov = a["pro"] if bkk else "จังหวัด" + a["pro"]
+    if tam:
+        return f"{kw} {'แขวง' if bkk else 'ตำบล'}{tam} {amp} {prov}"
+    return f"{kw} {amp} {prov}"
+
+
+# --------------------------------------------------------------------------- parsing
+COORD = re.compile(r"!3d(-?\d+\.\d+)!4d(-?\d+\.\d+)")
+AT_COORD = re.compile(r"@(-?\d+\.\d+),(-?\d+\.\d+)")
+FID = re.compile(r"!1s(0x[0-9a-f]+:0x[0-9a-f]+)")
+PID = re.compile(r"!19s(ChIJ[\w-]+)")
+PHONE = re.compile(r"(?<!\d)(0\d{1,2}[\s-]?\d{3}[\s-]?\d{3,4}|\+66\s?\d{1,2}[\s-]?\d{3}[\s-]?\d{3,4})(?!\d)")
+
+
+def place_key(url: str) -> str:
+    m = PID.search(url) or FID.search(url)
+    if m:
+        return m.group(1)
+    path = urllib.parse.urlparse(url).path
+    return path.split("/data=")[0][-120:]
+
+
+def coords(url: str):
+    m = COORD.search(url) or AT_COORD.search(url)
+    return (float(m.group(1)), float(m.group(2))) if m else (None, None)
+
+
+def to_int(s) -> int | None:
+    if s is None:
+        return None
+    s = str(s).replace(",", "").replace(" ", "").strip()
+    m = re.search(r"(\d+(?:\.\d+)?)\s*(K|k|พัน|หมื่น)?", s)
+    if not m:
+        return None
+    v = float(m.group(1))
+    mult = {"K": 1000, "k": 1000, "พัน": 1000, "หมื่น": 10000}.get(m.group(2) or "", 1)
+    return int(round(v * mult))
+
+
+# Everything that reads the page lives in these two JS functions. They lean on
+# stable hooks (role="feed", place links, aria-labels, data-item-id) rather
+# than Google's generated class names.
+JS_CARDS = r"""
+() => {
+  const feed = document.querySelector('div[role="feed"]');
+  if (!feed) return [];
+  const out = [];
+  for (const a of feed.querySelectorAll('a[href*="/maps/place/"]')) {
+    let card = a.parentElement;
+    for (let i = 0; i < 3 && card && card.innerText.trim().length < 20; i++) card = card.parentElement;
+    const text = card ? card.innerText : '';
+    const star = card && card.querySelector('[role="img"][aria-label]');
+    out.push({ href: a.href, name: a.getAttribute('aria-label') || '', text, star: star ? star.getAttribute('aria-label') : '' });
+  }
+  return out;
+}
+"""
+
+JS_DETAIL = r"""
+() => {
+  const q = s => document.querySelector(s);
+  const main = q('div[role="main"][aria-label]') || document;
+  const h1 = main.querySelector('h1') || q('h1');
+  const attr = (el, a) => el ? (el.getAttribute(a) || '') : '';
+  const phoneBtn = main.querySelector('[data-item-id^="phone:tel:"]');
+  const addrBtn = main.querySelector('[data-item-id="address"]');
+  const web = main.querySelector('a[data-item-id="authority"]');
+  const cat = main.querySelector('button[jsaction*="category"]');
+  const star = main.querySelector('[role="img"][aria-label*="ดาว"], [role="img"][aria-label*="star"]');
+  let reviews = '';
+  for (const el of main.querySelectorAll('[aria-label]')) {
+    const l = el.getAttribute('aria-label');
+    if (/รีวิว|review/i.test(l) && /\d/.test(l)) { reviews = l; break; }
+  }
+  return {
+    name: h1 ? h1.innerText.trim() : '',
+    phone: phoneBtn ? attr(phoneBtn, 'data-item-id').replace('phone:tel:', '') : '',
+    address: addrBtn ? (attr(addrBtn, 'aria-label').replace(/^(ที่อยู่|Address)\s*:\s*/, '')) : '',
+    website: web ? web.href : '',
+    category: cat ? cat.innerText.trim() : '',
+    star: star ? attr(star, 'aria-label') : '',
+    reviews,
+    text: (main.innerText || '').slice(0, 3000),
+  };
+}
+"""
+
+RATING = re.compile(r"(\d[.,]\d)")
+HOURS = re.compile(r"^(เปิด|ปิด|Open|Closed|Closes|Opens|เปิดตลอด|24 ชั่วโมง|ปิดถาวร|ปิดชั่วคราว|Permanently|Temporarily)", re.I)
+CARD_RATING = re.compile(r"(\d[.,]\d)\s*\(([\d,.]+\s*(?:K|k|พัน)?)\)")
+
+
+def parse_status(text: str) -> str:
+    if re.search(r"ปิดถาวร|Permanently closed", text):
+        return "closed_permanently"
+    if re.search(r"ปิดชั่วคราว|Temporarily closed", text):
+        return "closed_temporarily"
+    return "open"
+
+
+def parse_card(c: dict) -> dict:
+    text = c.get("text", "")
+    lines = [l.strip() for l in text.split("\n") if l.strip()]
+    rating = reviews = None
+    m = CARD_RATING.search(text)
+    if m:
+        rating, reviews = float(m.group(1).replace(",", ".")), to_int(m.group(2))
+    elif c.get("star"):
+        r = RATING.search(c["star"])
+        rating = float(r.group(1).replace(",", ".")) if r else None
+        nums = re.findall(r"[\d,]+", c["star"].split(r.group(1), 1)[-1]) if r else []
+        reviews = to_int(nums[0]) if nums else None
+    # One line reads "Category · Address". Strip rating, phone and opening-hours
+    # fragments first, so this also works when the card text is a single line.
+    category = address = ""
+    for l in lines[1:]:
+        l = PHONE.sub("", CARD_RATING.sub("", l))
+        parts = [p.strip(" ·⋅") for p in re.split(r"[·⋅]", l)]
+        parts = [p for p in parts if p and not HOURS.search(p) and p != c.get("name")]
+        if len(parts) >= 1 and ("·" in l or "⋅" in l):
+            category = parts[0]
+            address = parts[1] if len(parts) > 1 else ""
+            break
+    pm = PHONE.search(text)
+    lat, lon = coords(c["href"])
+    return dict(name=c.get("name") or (lines[0] if lines else ""), gmaps_category=category, rating=rating,
+                reviews=reviews, phone=pm.group(1) if pm else "", address=address, lat=lat, lon=lon,
+                website="", gmaps_url=c["href"].split("?")[0], status=parse_status(text))
+
+
+def merge_detail(row: dict, d: dict, url: str):
+    if d.get("name"):
+        row["name"] = d["name"]
+    if d.get("category"):
+        row["gmaps_category"] = d["category"]
+    if d.get("phone"):
+        row["phone"] = d["phone"]
+    if d.get("address"):
+        row["address"] = d["address"]
+    if d.get("website"):
+        row["website"] = d["website"]
+    if d.get("star"):
+        r = RATING.search(d["star"])
+        if r:
+            row["rating"] = float(r.group(1).replace(",", "."))
+    if d.get("reviews"):
+        n = to_int(re.sub(r"\d[.,]\d\s*(ดาว|stars?)", "", d["reviews"]))
+        if n is not None:
+            row["reviews"] = n
+    row["status"] = parse_status(d.get("text", "")) if d.get("text") else row["status"]
+    if row.get("lat") is None:
+        row["lat"], row["lon"] = coords(url)
+    row["detail_scraped"] = 1
+
+
+# --------------------------------------------------------------------------- browser
+class Scraper:
+    def __init__(self, args):
+        self.a = args
+        today = dt.date.today().isoformat()
+        OUT_DIR.mkdir(parents=True, exist_ok=True)
+        existing = sorted(OUT_DIR.glob("gmaps_shops_*.csv"))
+        self.out = Path(args.out) if args.out else (existing[-1] if args.resume_latest and existing else OUT_DIR / f"gmaps_shops_{today}.csv")
+        self.progress_path = self.out.with_suffix(".progress.json")
+        self.done: set[str] = set(json.load(open(self.progress_path))) if self.progress_path.exists() else set()
+        self.seen: set[str] = set()
+        if self.out.exists():
+            with open(self.out, encoding="utf-8-sig") as f:
+                self.seen = {r["place_key"] for r in csv.DictReader(f)}
+        new = not self.out.exists()
+        self.fh = open(self.out, "a", newline="", encoding="utf-8-sig")
+        self.w = csv.DictWriter(self.fh, fieldnames=FIELDS)
+        if new:
+            self.w.writeheader()
+        self.n_new = 0
+
+    def save_progress(self, key: str):
+        self.done.add(key)
+        tmp = self.progress_path.with_suffix(".tmp")
+        json.dump(sorted(self.done), open(tmp, "w"), ensure_ascii=False)
+        tmp.replace(self.progress_path)
+
+    async def pause(self, lo=None, hi=None):
+        await asyncio.sleep(random.uniform(lo or self.a.delay_min, hi or self.a.delay_max))
+
+    async def consent(self, page):
+        # EU-style consent screen (rare from Thailand, common on some VPNs)
+        for label in ["Accept all", "ยอมรับทั้งหมด", "Reject all", "ปฏิเสธทั้งหมด"]:
+            btn = page.get_by_role("button", name=label)
+            try:
+                if await btn.count():
+                    await btn.first.click(timeout=3000)
+                    await page.wait_for_timeout(1500)
+                    return
+            except Exception:
+                pass
+
+    async def search(self, page, q: str) -> tuple[list[dict], bool]:
+        url = f"https://www.google.com/maps/search/{urllib.parse.quote(q)}?hl={self.a.hl}"
+        await page.goto(url, wait_until="domcontentloaded", timeout=60000)
+        await self.consent(page)
+        try:
+            await page.wait_for_selector('div[role="feed"], h1', timeout=20000)
+        except Exception:
+            await self.dump(page, "no_results")
+            return [], False
+        if not await page.query_selector('div[role="feed"]'):
+            # Google jumped straight to a single place.
+            if "/maps/place/" in page.url:
+                d = await page.evaluate(JS_DETAIL)
+                row = dict(name=d["name"], gmaps_category="", rating=None, reviews=None, phone="", address="",
+                           lat=None, lon=None, website="", gmaps_url=page.url.split("?")[0], status="open")
+                merge_detail(row, d, page.url)
+                return [row], False
+            return [], False
+        # Scroll the result list until Google says it's the end, or it stops growing.
+        stale, last = 0, 0
+        for _ in range(60):
+            await page.evaluate("() => { const f = document.querySelector('div[role=\"feed\"]'); if (f) f.scrollBy(0, 4000); }")
+            await page.wait_for_timeout(int(random.uniform(900, 1600)))
+            n = await page.evaluate("() => document.querySelectorAll('div[role=\"feed\"] a[href*=\"/maps/place/\"]').length")
+            body = await page.evaluate("() => document.querySelector('div[role=\"feed\"]').innerText.slice(-400)")
+            if any(m in body for m in END_MARKERS):
+                break
+            stale = stale + 1 if n == last else 0
+            last = n
+            if stale >= 4 or n >= self.a.max_per_query:
+                break
+        cards = await page.evaluate(JS_CARDS)
+        rows, keys = [], set()
+        for c in cards:
+            r = parse_card(c)
+            k = place_key(c["href"])
+            if k in keys:
+                continue
+            keys.add(k)
+            r["place_key"] = k
+            r["_href"] = c["href"]
+            rows.append(r)
+        if not rows:
+            await self.dump(page, "empty_feed")
+        return rows, len(rows) >= CAP
+
+    async def detail(self, page, row: dict):
+        try:
+            await page.goto(row["_href"] + ("&" if "?" in row["_href"] else "?") + f"hl={self.a.hl}",
+                            wait_until="domcontentloaded", timeout=45000)
+            await page.wait_for_selector("h1", timeout=15000)
+            await page.wait_for_timeout(800)
+            d = await page.evaluate(JS_DETAIL)
+            merge_detail(row, d, page.url)
+        except Exception as e:  # keep the card data
+            print(f"      ! detail failed for {row['name'][:40]}: {type(e).__name__}")
+
+    async def dump(self, page, tag: str):
+        if not self.a.debug:
+            return
+        DEBUG_DIR.mkdir(parents=True, exist_ok=True)
+        stamp = dt.datetime.now().strftime("%H%M%S")
+        await page.screenshot(path=str(DEBUG_DIR / f"{stamp}_{tag}.png"))
+        (DEBUG_DIR / f"{stamp}_{tag}.html").write_text(await page.content(), encoding="utf-8")
+
+    def write(self, rows, kw, area, tam):
+        now = dt.datetime.now().isoformat(timespec="seconds")
+        for r in rows:
+            if r["place_key"] in self.seen:
+                continue
+            self.seen.add(r["place_key"])
+            r = {k: r.get(k, "") for k in FIELDS} | dict(
+                keyword=kw, query_province=area["pro"], query_district=area["amp"],
+                query_subdistrict=tam or "", scraped_at=now, detail_scraped=r.get("detail_scraped", 0))
+            self.w.writerow({k: ("" if v is None else v) for k, v in r.items()})
+            self.n_new += 1
+        self.fh.flush()
+
+    async def run_query(self, page, dpage, kw, area, tam=None) -> bool:
+        key = f"{area['code']}|{kw}|{tam or ''}"
+        if key in self.done:
+            return False
+        q = query_text(kw, area, tam)
+        try:
+            rows, capped = await self.search(page, q)
+        except Exception as e:
+            print(f"    ! {q}: {type(e).__name__}: {str(e)[:120]}")
+            await self.pause(5, 10)
+            return False
+        fresh = [r for r in rows if r["place_key"] not in self.seen]
+        want = {"all": fresh, "missing": [r for r in fresh if not r["phone"] or not r["gmaps_category"]], "none": []}[self.a.details]
+        for r in want:
+            await self.detail(dpage, r)
+            await self.pause(0.6, 1.6)
+        self.write(rows, kw, area, tam)
+        self.save_progress(key)
+        print(f"    {q}: {len(rows)} places, {len(fresh)} new{' (capped)' if capped else ''}  [total new {self.n_new}]")
+        await self.pause()
+        return capped
+
+    async def run(self):
+        from playwright.async_api import async_playwright
+
+        areas = load_areas(self.a.provinces, self.a.districts)
+        kws = self.a.keywords or KEYWORDS
+        print(f"{len(areas)} districts × {len(kws)} keywords → {self.out.relative_to(ROOT)}")
+        print(f"(already done: {len(self.done)} searches, {len(self.seen)} places)\n")
+        async with async_playwright() as p:
+            browser = await p.chromium.launch(headless=not self.a.show)
+            ctx = await browser.new_context(locale="th-TH", timezone_id="Asia/Bangkok",
+                                            viewport={"width": 1280, "height": 900},
+                                            geolocation=None)
+            page, dpage = await ctx.new_page(), await ctx.new_page()
+            try:
+                for i, area in enumerate(areas, 1):
+                    print(f"[{i}/{len(areas)}] {area['pro']} / {area['amp']}")
+                    for kw in kws:
+                        capped = await self.run_query(page, dpage, kw, area)
+                        if capped and self.a.split_capped:
+                            for tam in area["subs"]:
+                                await self.run_query(page, dpage, kw, area, tam)
+            finally:
+                await browser.close()
+                self.fh.close()
+        print(f"\nDone. {self.n_new} new places this run; {len(self.seen)} in {self.out.relative_to(ROOT)}")
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--provinces", nargs="*", help="Thai or English province names (default: all 77)")
+    ap.add_argument("--districts", nargs="*", help="limit to these อำเภอ/เขต names")
+    ap.add_argument("--keywords", nargs="*", help=f"search keywords (default: {', '.join(KEYWORDS)})")
+    ap.add_argument("--details", choices=["none", "missing", "all"], default="missing",
+                    help="open place pages: none / only when the card lacks phone or category (default) / all")
+    ap.add_argument("--no-split", dest="split_capped", action="store_false",
+                    help="don't re-search capped districts per sub-district")
+    ap.add_argument("--max-per-query", type=int, default=200)
+    ap.add_argument("--delay-min", type=float, default=2.0)
+    ap.add_argument("--delay-max", type=float, default=5.0)
+    ap.add_argument("--hl", default="th", help="Google interface language (th or en)")
+    ap.add_argument("--out", help="output CSV (default: data/raw/gmaps/gmaps_shops_<today>.csv)")
+    ap.add_argument("--resume-latest", action="store_true",
+                    help="append to the newest gmaps_shops_*.csv instead of starting today's file")
+    ap.add_argument("--show", action="store_true", help="show the browser window")
+    ap.add_argument("--debug", action="store_true", help="save screenshots/HTML when a page can't be read")
+    args = ap.parse_args()
+    try:
+        asyncio.run(Scraper(args).run())
+    except KeyboardInterrupt:
+        print("\nStopped. Run the same command again (add --resume-latest on another day) to continue.")
+        sys.exit(130)
+
+
+if __name__ == "__main__":
+    main()

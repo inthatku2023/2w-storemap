@@ -1,0 +1,98 @@
+# Thailand 2W Shop Map · แผนที่ร้านมอเตอร์ไซค์ทั่วประเทศ
+
+Interactive map of motorcycle shops across Thailand, collected from Google Maps and grouped into
+**Traditional / Retail (chain) / Parts store / Showroom**, in the Michelin market-landscape style
+(same design as [ml-market-landscape](https://github.com/inthatku2023/ml-market-landscape)).
+
+**Live map:** https://inthatku2023.github.io/2w-storemap/
+
+> ⚠️ Until the first real scrape is committed, the map shows **synthetic demo shops** ("[DEMO] …", yellow DEMO tag).
+
+## How it works
+
+```
+scraper/scrape_gmaps.py   →  data/raw/gmaps/gmaps_shops_<date>.csv   (run on your PC)
+scripts/build.py          →  classify + place on map → index.html     (GitHub Pages)
+```
+
+### 1. Scrape Google Maps (on your own computer)
+
+```bash
+pip install -r requirements.txt
+python -m playwright install chromium
+
+# pilot: one province, browser visible
+python scraper/scrape_gmaps.py --provinces นครนายก --show
+
+# whole country: 928 districts × 4 keywords; takes many hours, safe to stop and re-run (it resumes)
+python scraper/scrape_gmaps.py
+python scraper/scrape_gmaps.py --resume-latest   # continue the same file on another day
+```
+
+For every อำเภอ/เขต it searches `ร้านซ่อมมอเตอร์ไซค์`, `อะไหล่มอเตอร์ไซค์`, `โชว์รูมรถจักรยานยนต์` and `ร้านยางมอเตอร์ไซค์`,
+scrolls the full result list, and saves per shop:
+
+| Field | Notes |
+|---|---|
+| `name` | name as shown on Google Maps |
+| `gmaps_category` | Google's category, e.g. ร้านซ่อมรถจักรยานยนต์ |
+| `rating`, `reviews` | stars and number of Google reviews |
+| `phone`, `website`, `address` | from the list card, or the place page when the card has no phone/category |
+| `lat`, `lon`, `gmaps_url`, `place_key` | coordinates and link from the Google place URL; `place_key` de-duplicates |
+| `status` | open / closed_temporarily / closed_permanently (permanently closed shops are hidden) |
+
+Options: `--details all` (open every place page, slowest and most complete), `--details none` (list cards only, fastest),
+`--keywords …`, `--provinces …`, `--districts …`, `--debug` (saves screenshots/HTML if Google's page can't be read).
+Districts that hit Google's ~120-result cap are re-searched per ตำบล automatically.
+
+> Automated scraping of Google Maps is against Google's Terms of Service. Keep the default delays, use the data for
+> internal market analysis, and consider the official Places API for production use.
+
+### 2. Build the map
+
+```bash
+python scripts/build.py
+```
+
+Then commit `data/raw/gmaps/*.csv`, `index.html` and `data/processed/` and push: GitHub Pages serves `index.html`.
+
+## Categories
+
+Rules in `scripts/classify.py`, tested in this order (each shop's rule is saved in `category_reason`):
+
+| Category | Rule |
+|---|---|
+| **Showroom** | Google category is a motorcycle dealer, or the name says โชว์รูม / ตัวแทนจำหน่าย / dealer (with a brand). Brand detected: Honda, Yamaha, Suzuki, Kawasaki, GPX, Vespa, BMW, Ducati, Triumph, Harley, KTM, Royal Enfield, CFMoto, Benelli, EV brands… |
+| **Parts store** | Google category is a parts/accessories store, or the name says อะไหล่ / ประดับยนต์ / parts and not ซ่อม / repair |
+| **Retail (chain)** | the same shop name (branch suffix removed) in 3+ districts with a สาขา/branch word, or 6+ districts, or listed in `data/config/chains.csv` |
+| **Traditional** | every other motorcycle shop: independent repair, tyre and service shops |
+| *excluded* | not motorcycle-related (car garages, restaurants that matched the search…): listed in `data/processed/excluded.csv`, not on the map |
+
+`build.py` prints the auto-detected chains so you can check them. To fix a single shop, add its `place_key` and the
+right category to `data/config/overrides.csv`.
+
+## The map
+
+- Filters: category (with counts), Google review count (10+/50+/200+), showroom brand, region, province, search, phone-only, approximate locations
+- Pins: colour = category, square = chain/showroom, hollow = approximate location; clusters show the category mix
+- Shading by shop count at province / district / ตำบล (auto by zoom), **people per shop** (DOPA population), coverage gaps
+- Panel: KPIs (shops, districts covered, % with phone, median reviews), shops by region, top areas, provinces with fewest shops for the population, gap list, shop list sorted by reviews/rating, **Copy list for Excel**
+- Thai/English, light/dark, mobile layout
+
+## Files
+
+```
+index.html                     built map, everything inlined (GitHub Pages)
+dist/artifact.html + subdistricts.json   same page for claude.ai Artifacts
+scraper/scrape_gmaps.py        Google Maps scraper (Playwright)
+scripts/classify.py            category rules
+scripts/build.py               scrape → classify → place → index.html
+scripts/make_demo_data.py      synthetic demo set (used only when no scrape exists)
+src/template.html              page source
+data/raw/gmaps/                scrape output (source of truth)
+data/config/                   chains.csv, overrides.csv
+data/processed/shops.csv       one row per shop on the map (Excel)
+data/processed/province_summary.csv   shops per category + people per shop by province
+data/geo/                      boundaries: OpenGISData-Thailand (CC BY 4.0)
+data/raw/demand/               DOPA population via thai-auto-data (CC BY 4.0)
+```

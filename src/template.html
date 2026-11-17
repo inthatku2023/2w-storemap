@@ -1,0 +1,1212 @@
+<title>Thailand 2W Shop Map</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bai+Jamjuree:wght@500;600;700&family=IBM+Plex+Mono:wght@500&family=IBM+Plex+Sans+Thai:wght@400;500;600&display=swap">
+<style>
+/* Layout: one-screen field tool. Control rail on the left (filters → snapshot → mix → list),
+   vector map of Thailand fills the rest. Stacks to map-over-panel on phones. */
+:root {
+  --bg: #eef2f7;
+  --panel: #ffffff;
+  --ink: #0e1a33;
+  --ink-2: #44506a;
+  --muted: #69758d;
+  --line: #dde3ec;
+  --chip: #f1f4f9;
+  --chip-on: #e3eaf6;
+  --sea: #dbe4ef;
+  --land: #fbfcfe;
+  --prov-stroke: #c3cedd;
+  --dist-stroke: #dfe5ee;
+  --reg-stroke: #7d8da8;
+  --area-stroke: #d3dbe7;
+  --gap: #f5c400;             /* coverage gap: Michelin yellow family = opportunity */
+  --gap-op: 0.55;
+  --accent: #27509b;          /* Michelin blue */
+  --accent-ink: #ffffff;
+  --hi: #fce500;              /* Michelin yellow */
+  --hi-ink: #0e1a33;
+  --ring: #ffffff;
+  --shadow: 0 1px 2px rgba(14, 26, 51, .06), 0 6px 24px rgba(14, 26, 51, .08);
+  --b-michelin: #27509b;
+  /* shop categories (subset of the validated categorical set, worn in both themes with a ring;
+     secondary encoding: letter on the pin at close zoom, square = chain / showroom) */
+  --c-traditional: #1baf7a;
+  --c-retail: #e34948;
+  --c-parts: #eda100;
+  --c-showroom: #2a78d6;
+  --b-other: #7a8496;
+  /* store density ramp: low-chroma slate so saturated brand pins stay readable on top */
+  --s0: #fbfcfe; --s1: #e6ebf3; --s2: #cbd5e4; --s3: #a9b8cf; --s4: #8597b4; --s5: #627697; --s6: #40557a;
+  /* demand-per-store ramp: amber, higher = fewer stores for the demand = more room */
+  --o1: #fdf3d3; --o2: #f8df9c; --o3: #efc35e; --o4: #dca12c; --o5: #b97c12; --o6: #845607;
+  --f-display: "Bai Jamjuree", "IBM Plex Sans Thai", system-ui, sans-serif;
+  --f-body: "IBM Plex Sans Thai", "Noto Sans Thai", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --f-mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0a1020; --panel: #10182b; --ink: #e8edf6; --ink-2: #b7c2d6; --muted: #8592aa;
+    --line: #223049; --chip: #18233a; --chip-on: #22335a; --sea: #070c18; --land: #141e34;
+    --prov-stroke: #2a3a58; --dist-stroke: #1d2943; --reg-stroke: #5a6d90; --area-stroke: #22314d; --gap: #fce500; --gap-op: 0.32;
+    --accent: #7fa6ea; --accent-ink: #0a1020; --ring: #e3e9f4;
+    --shadow: 0 1px 2px rgba(0, 0, 0, .3), 0 8px 28px rgba(0, 0, 0, .35);
+    --s0: #141e34; --s1: #18233a; --s2: #22324f; --s3: #2f4466; --s4: #41597f; --s5: #5b7399; --s6: #7e95b8;
+    --o1: #2b2614; --o2: #4a3c12; --o3: #6f5713; --o4: #977416; --o5: #c69a1d; --o6: #f2c33c;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0a1020; --panel: #10182b; --ink: #e8edf6; --ink-2: #b7c2d6; --muted: #8592aa;
+  --line: #223049; --chip: #18233a; --chip-on: #22335a; --sea: #070c18; --land: #141e34;
+  --prov-stroke: #2a3a58; --dist-stroke: #1d2943; --reg-stroke: #5a6d90; --area-stroke: #22314d; --gap: #fce500; --gap-op: 0.32;
+  --accent: #7fa6ea; --accent-ink: #0a1020; --ring: #e3e9f4;
+  --shadow: 0 1px 2px rgba(0, 0, 0, .3), 0 8px 28px rgba(0, 0, 0, .35);
+  --s0: #141e34; --s1: #18233a; --s2: #22324f; --s3: #2f4466; --s4: #41597f; --s5: #5b7399; --s6: #7e95b8;
+  --o1: #2b2614; --o2: #4a3c12; --o3: #6f5713; --o4: #977416; --o5: #c69a1d; --o6: #f2c33c;
+  color-scheme: dark;
+}
+
+/*__LEAFLET_CSS__*/
+/*__CLUSTER_CSS__*/
+
+html, body { height: 100%; }
+body { background: var(--bg); color: var(--ink); font-family: var(--f-body); font-size: 14px; line-height: 1.45; }
+* { box-sizing: border-box; }
+button, input { font: inherit; color: inherit; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+.app { height: 100%; display: grid; grid-template-columns: minmax(330px, 384px) 1fr; grid-template-rows: auto 1fr; }
+.top {
+  grid-column: 1 / -1; display: flex; align-items: center; gap: 16px; flex-wrap: wrap;
+  padding-block: 10px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+  background: var(--panel); border-bottom: 1px solid var(--line);
+}
+.mark { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.mark-bar { width: 6px; height: 34px; border-radius: 2px; background: linear-gradient(var(--hi) 0 55%, var(--b-michelin) 55% 100%); flex: none; }
+.mark h1 { margin: 0; font-family: var(--f-display); font-weight: 700; font-size: 19px; letter-spacing: .01em; line-height: 1.1; text-wrap: balance; }
+.mark p { margin: 2px 0 0; color: var(--muted); font-size: 12px; }
+.top-right { margin-left: auto; display: flex; align-items: center; gap: 10px; }
+.asof { font-family: var(--f-mono); font-size: 11.5px; color: var(--ink-2); background: var(--chip); border-radius: 6px; padding: 4px 8px; white-space: nowrap; }
+.seg { display: inline-flex; background: var(--chip); border-radius: 8px; padding: 2px; gap: 2px; }
+.seg button { border: 0; background: transparent; padding: 5px 10px; border-radius: 6px; cursor: pointer; font-size: 12.5px; color: var(--ink-2); white-space: nowrap; }
+.seg button[aria-pressed="true"] { background: var(--panel); color: var(--ink); box-shadow: 0 1px 2px rgba(14,26,51,.12); font-weight: 600; }
+
+.panel { overflow-y: auto; overflow-x: hidden; background: var(--panel); border-right: 1px solid var(--line); min-width: 0; }
+.sec { padding-block: 16px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: 16px; border-bottom: 1px solid var(--line); display: grid; gap: 10px; min-width: 0; }
+.sec h2 { margin: 0; font-family: var(--f-display); font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: .09em; color: var(--muted); display: flex; align-items: center; gap: 8px; }
+.sec h2 .aside { margin-left: auto; text-transform: none; letter-spacing: 0; font-family: var(--f-body); font-weight: 500; }
+.label { font-size: 12px; color: var(--muted); font-weight: 500; }
+.field { display: grid; gap: 6px; }
+
+.search { position: relative; }
+.search input { width: 100%; padding: 8px 10px 8px 32px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); }
+.search svg { position: absolute; left: 10px; top: 50%; translate: 0 -50%; width: 14px; height: 14px; stroke: var(--muted); fill: none; stroke-width: 2; }
+
+/* brand rows: filter + bar chart in one */
+.brands { display: grid; gap: 2px; }
+.brand {
+  display: grid; grid-template-columns: 18px 1fr auto; align-items: center; gap: 4px 10px;
+  padding: 6px 8px; border-radius: 8px; cursor: pointer; border: 0; background: transparent; text-align: left; width: 100%;
+}
+.brand:hover { background: var(--chip); }
+.brand[aria-pressed="false"] { opacity: .45; }
+.brand[disabled] { cursor: default; opacity: 1; }
+.brand[disabled]:hover { background: transparent; }
+.brand .sw { width: 14px; height: 14px; border-radius: 4px; border: 2px solid transparent; }
+.brand[aria-pressed="false"] .sw { background: transparent !important; border-color: var(--muted) !important; }
+.brand .nm { font-weight: 600; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.brand .ct { font-family: var(--f-mono); font-size: 12.5px; font-variant-numeric: tabular-nums; color: var(--ink-2); }
+.brand .bar { grid-column: 2 / -1; height: 6px; border-radius: 3px; background: var(--chip); display: flex; gap: 2px; overflow: hidden; }
+.brand .bar i { display: block; height: 100%; border-radius: 3px; }
+.brand .bar i.dl { opacity: .45; }
+.brand .sub { grid-column: 2 / -1; font-size: 11.5px; color: var(--muted); margin-top: -2px; }
+.brand.pending .nm { color: var(--ink-2); }
+.pending-tag { font-size: 10.5px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--hi-ink); background: var(--hi); padding: 1px 6px; border-radius: 4px; }
+
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip { border: 1px solid var(--line); background: var(--panel); border-radius: 999px; padding: 4px 10px; font-size: 12.5px; cursor: pointer; display: inline-flex; gap: 6px; align-items: center; }
+.chip .n { font-family: var(--f-mono); font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.chip[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.chip[aria-pressed="true"] .n { color: inherit; opacity: .8; }
+
+.dd { position: relative; }
+.dd-btn { width: 100%; text-align: left; border: 1px solid var(--line); background: var(--panel); border-radius: 8px; padding: 8px 32px 8px 10px; cursor: pointer; position: relative; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dd-btn::after { content: ""; position: absolute; right: 12px; top: 50%; width: 7px; height: 7px; border-right: 2px solid var(--muted); border-bottom: 2px solid var(--muted); transform: translateY(-70%) rotate(45deg); }
+.dd-pop { position: absolute; z-index: 1200; left: 0; right: 0; top: calc(100% + 4px); background: var(--panel); border: 1px solid var(--line); border-radius: 10px; box-shadow: var(--shadow); padding: 8px; display: grid; gap: 6px; }
+.dd-pop input[type="search"] { width: 100%; padding: 6px 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); }
+.dd-list { max-height: 260px; overflow-y: auto; display: grid; }
+.dd-list label { display: flex; align-items: center; gap: 8px; padding: 5px 6px; border-radius: 6px; cursor: pointer; font-size: 13px; }
+.dd-list label:hover { background: var(--chip); }
+.dd-list .n { margin-left: auto; font-family: var(--f-mono); font-size: 11px; color: var(--muted); }
+.dd-list .grp { font-size: 11px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); padding: 8px 6px 2px; font-weight: 600; }
+.dd-actions { display: flex; gap: 8px; justify-content: space-between; }
+.linkbtn { border: 0; background: none; color: var(--accent); cursor: pointer; padding: 2px 0; font-size: 12.5px; font-weight: 500; }
+.linkbtn:hover { text-decoration: underline; }
+.toggle { display: flex; align-items: center; gap: 8px; font-size: 13px; cursor: pointer; color: var(--ink-2); }
+.toggle input { accent-color: var(--accent); width: 15px; height: 15px; }
+.row-between { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
+
+/* snapshot */
+.kpis { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.kpi { background: var(--chip); border-radius: 10px; padding: 10px 12px; display: grid; gap: 2px; }
+.kpi b { font-family: var(--f-display); font-size: 24px; font-weight: 600; font-variant-numeric: tabular-nums; line-height: 1.1; }
+.kpi span { font-size: 11.5px; color: var(--muted); }
+.insight { font-size: 13px; color: var(--ink-2); margin: 0; line-height: 1.55; }
+.insight strong { color: var(--ink); font-weight: 600; }
+
+/* stacked bars */
+.stack { display: grid; gap: 7px; }
+.srow { display: grid; grid-template-columns: minmax(0, 118px) 1fr 40px; gap: 10px; align-items: center; font-size: 12.5px; cursor: default; border: 0; background: none; padding: 2px 0; text-align: left; width: 100%; }
+button.srow { cursor: pointer; border-radius: 6px; }
+button.srow:hover .snm { color: var(--accent); text-decoration: underline; }
+.srow .snm { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.srow .strack { display: flex; gap: 2px; height: 12px; min-width: 0; }
+.srow .strack i { display: block; height: 100%; min-width: 2px; }
+.srow .strack i:first-child { border-radius: 3px 0 0 3px; }
+.srow .strack i:last-child { border-radius: 0 3px 3px 0; }
+.srow .strack i:only-child { border-radius: 3px; }
+.srow .sv { font-family: var(--f-mono); font-size: 12px; text-align: right; font-variant-numeric: tabular-nums; color: var(--ink-2); }
+.srow.sel .snm { font-weight: 600; color: var(--ink); }
+.empty { color: var(--muted); font-size: 13px; }
+
+/* list */
+.list { display: grid; max-height: 360px; overflow-y: auto; border: 1px solid var(--line); border-radius: 10px; }
+.li { display: grid; grid-template-columns: 12px 1fr auto; gap: 2px 10px; padding: 8px 10px; border: 0; border-bottom: 1px solid var(--line); background: none; text-align: left; cursor: pointer; width: 100%; }
+.li:last-child { border-bottom: 0; }
+.li:hover { background: var(--chip); }
+.li .dot { width: 10px; height: 10px; border-radius: 50%; margin-top: 5px; }
+.li .dot.sq { border-radius: 3px; }
+.li .t { font-weight: 600; font-size: 13px; min-width: 0; overflow-wrap: anywhere; }
+.li .m { grid-column: 2 / -1; font-size: 12px; color: var(--muted); }
+.li .badge { font-size: 10.5px; color: var(--ink-2); background: var(--chip); border-radius: 4px; padding: 1px 5px; align-self: start; white-space: nowrap; }
+.btn { border: 1px solid var(--line); background: var(--panel); border-radius: 8px; padding: 6px 12px; cursor: pointer; font-size: 12.5px; font-weight: 500; display: inline-flex; gap: 6px; align-items: center; }
+.btn:hover { border-color: var(--accent); color: var(--accent); }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.btn.primary:hover { color: var(--accent-ink); filter: brightness(1.08); }
+.copybox { width: 100%; height: 120px; font-family: var(--f-mono); font-size: 11px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); padding: 8px; }
+.note { font-size: 12px; color: var(--muted); margin: 0; line-height: 1.55; }
+.note b { color: var(--ink-2); font-weight: 600; }
+.qual { width: 100%; border-collapse: collapse; font-size: 12px; }
+.qual th, .qual td { padding: 4px 6px; text-align: right; border-bottom: 1px solid var(--line); font-variant-numeric: tabular-nums; }
+.qual th:first-child, .qual td:first-child { text-align: left; }
+.qual th { color: var(--muted); font-weight: 500; }
+.qual td { font-family: var(--f-mono); }
+.qual td:first-child { font-family: var(--f-body); font-weight: 500; }
+
+/* map */
+.mapwrap { position: relative; min-width: 0; min-height: 0; }
+#map { position: absolute; inset: 0; background: var(--sea); font-family: var(--f-body); }
+.leaflet-container { background: var(--sea); }
+.leaflet-control-zoom a { background: var(--panel) !important; color: var(--ink) !important; border-color: var(--line) !important; }
+.leaflet-bar { border: 1px solid var(--line) !important; box-shadow: var(--shadow) !important; }
+.leaflet-control-attribution { background: color-mix(in srgb, var(--panel) 80%, transparent) !important; color: var(--muted) !important; font-size: 10px; }
+.leaflet-control-attribution a { color: var(--ink-2) !important; }
+.mapside {
+  position: absolute; z-index: 800; top: 12px; right: max(12px, env(safe-area-inset-right, 0px));
+  display: grid; gap: 8px; justify-items: end; max-width: calc(100% - 70px);
+}
+.mapctl { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; box-shadow: var(--shadow); padding: 8px 12px; max-width: 100%; }
+.mapreset { box-shadow: var(--shadow); border-radius: 999px; padding: 6px 14px; }
+.mapreset svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.mapreset:not([disabled]) { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.mapreset:not([disabled]):hover { color: var(--accent-ink); filter: brightness(1.08); }
+.mapreset[disabled] { opacity: .55; cursor: default; }
+.mapreset[disabled]:hover { color: inherit; border-color: var(--line); }
+.mapctl summary { cursor: pointer; font-family: var(--f-display); font-weight: 600; font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: var(--ink-2); padding: 2px 0; }
+.mapctl[open] summary { margin-bottom: 8px; }
+.mapctl-body { display: grid; gap: 7px; }
+.mapctl select { font: inherit; font-size: 12.5px; padding: 5px 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--panel); color: var(--ink); max-width: 100%; }
+.seg button[disabled] { opacity: .4; cursor: not-allowed; }
+.pot { display: grid; gap: 4px; }
+#pot-m { flex-wrap: wrap; width: auto !important; max-width: 100%; }
+.prow { display: grid; grid-template-columns: minmax(0, 1fr) 60px 84px; gap: 2px 10px; align-items: center; border: 0; background: none; text-align: left; padding: 5px 6px; border-radius: 6px; cursor: pointer; width: 100%; font-size: 12.5px; }
+.prow:hover { background: var(--chip); }
+.prow .pn { font-weight: 600; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.prow .pb { height: 8px; border-radius: 3px; background: var(--chip); overflow: hidden; }
+.prow .pb i { display: block; height: 100%; background: var(--o4); border-radius: 3px; }
+.prow .pv { font-family: var(--f-mono); font-size: 12px; text-align: right; font-variant-numeric: tabular-nums; }
+.prow .ps { grid-column: 1 / -1; font-size: 11.5px; color: var(--muted); }
+.prow.sel { background: var(--chip-on); }
+.pp-demand { display: grid; grid-template-columns: auto 1fr; gap: 2px 10px; font-size: 12.5px; margin: 0 0 10px; padding-top: 8px; border-top: 1px solid var(--line); }
+.pp-demand dt { color: var(--muted); }
+.pp-demand dd { margin: 0; font-family: var(--f-mono); font-variant-numeric: tabular-nums; text-align: right; }
+.seg.sm button { padding: 3px 8px; font-size: 11.5px; }
+.mapnote { position: absolute; z-index: 800; top: 12px; left: 50%; translate: -50% 0; background: var(--panel); border: 1px solid var(--line); border-radius: 999px; padding: 5px 12px; font-size: 12px; color: var(--ink-2); box-shadow: var(--shadow); }
+.alabel span { position: absolute; transform: translate(-50%, -50%); white-space: nowrap; font-size: 11px; font-weight: 500; color: var(--ink-2); text-shadow: 0 0 2px var(--land), 0 0 4px var(--land), 0 0 6px var(--land); pointer-events: none; }
+.lg-gap { width: 22px; height: 10px; border-radius: 2px; display: inline-block; background: var(--gap); opacity: .8; }
+.lg-foot { font-size: 11px; color: var(--muted); max-width: 300px; }
+.gaplist { display: flex; flex-wrap: wrap; gap: 4px 6px; max-height: 260px; overflow-y: auto; align-items: center; }
+.gaplist .gp { width: 100%; font-size: 11px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; padding-top: 6px; }
+.gchip { border: 1px solid color-mix(in srgb, var(--gap) 60%, var(--line)); background: color-mix(in srgb, var(--gap) 16%, var(--panel)); border-radius: 6px; padding: 2px 8px; font-size: 12px; cursor: pointer; }
+.gchip:hover { border-color: var(--accent); }
+.kpi b small { font-size: 14px; color: var(--muted); font-weight: 500; }
+.pp-list { list-style: none; margin: 0 0 10px; padding: 0; display: grid; gap: 3px; font-size: 12.5px; }
+.pp-list li { display: flex; gap: 6px; align-items: baseline; }
+.pp-list li i { width: 8px; height: 8px; border-radius: 50%; flex: none; display: inline-block; }
+.pp-list li.more { color: var(--muted); }
+.legend {
+  position: absolute; z-index: 800; left: max(12px, env(safe-area-inset-left, 0px)); bottom: 22px;
+  background: var(--panel); border: 1px solid var(--line); border-radius: 10px; box-shadow: var(--shadow); padding: 10px 12px; display: grid; gap: 8px; max-width: calc(100% - 24px); font-size: 12px;
+}
+.lg-row { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; }
+.lg-item { display: inline-flex; gap: 6px; align-items: center; white-space: nowrap; }
+.lg-ramp { display: flex; gap: 2px; align-items: center; }
+.lg-ramp i { width: 22px; height: 10px; display: block; border-radius: 2px; }
+.lg-ramp-labels { display: flex; gap: 2px; font-family: var(--f-mono); font-size: 10px; color: var(--muted); }
+.lg-ramp-labels span { width: 22px; text-align: center; }
+.lg-title { font-size: 11px; color: var(--muted); font-weight: 600; text-transform: uppercase; letter-spacing: .06em; }
+
+/* pins */
+.pw { display: grid; place-items: center; }
+.pin {
+  --c: var(--b-other);
+  width: 11px; height: 11px; border-radius: 50%; background: var(--c);
+  box-shadow: 0 0 0 1.5px var(--ring), 0 1px 3px rgba(0,0,0,.35);
+  display: grid; place-items: center; color: #fff; font: 700 0px/1 var(--f-display); transition: width .15s, height .15s;
+}
+.pin.sq { border-radius: 3px; width: 12px; height: 12px; }
+.pin.ap { background: var(--land); box-shadow: inset 0 0 0 2.5px var(--c), 0 0 0 1.5px var(--ring), 0 1px 3px rgba(0,0,0,.3); color: var(--c); }
+.pin.mi { --c: var(--b-michelin); width: 15px; height: 15px; border-radius: 4px; box-shadow: 0 0 0 2.5px var(--hi), 0 1px 3px rgba(0,0,0,.4); }
+.z-near .pin { width: 20px; height: 20px; font-size: 9.5px; }
+.z-near .pin.sq { width: 21px; height: 21px; border-radius: 5px; }
+.z-near .pin.mi { width: 24px; height: 24px; }
+.pin:hover { transform: scale(1.25); }
+
+.cl { display: grid; place-items: center; border-radius: 50%; box-shadow: 0 1px 4px rgba(0,0,0,.3); }
+.cl span { width: calc(100% - 10px); height: calc(100% - 10px); border-radius: 50%; background: var(--panel); display: grid; place-items: center; font: 600 12px/1 var(--f-mono); color: var(--ink); font-variant-numeric: tabular-nums; }
+
+.leaflet-popup-content-wrapper, .leaflet-popup-tip { background: var(--panel); color: var(--ink); box-shadow: var(--shadow); }
+.leaflet-popup-content-wrapper { border-radius: 12px; border: 1px solid var(--line); }
+.leaflet-popup-content { margin: 14px 16px; font-family: var(--f-body); font-size: 13px; line-height: 1.5; min-width: 230px; }
+.leaflet-container a.leaflet-popup-close-button { color: var(--muted); }
+.pp-brand { display: inline-flex; align-items: center; gap: 6px; font-size: 11.5px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; }
+.pp-brand i { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+.pp-name { font-family: var(--f-display); font-weight: 600; font-size: 16px; margin: 4px 0 2px; line-height: 1.25; }
+.pp-net { font-size: 12px; color: var(--ink-2); }
+.pp-tag { display: inline-block; font-size: 10.5px; font-weight: 600; padding: 1px 6px; border-radius: 4px; background: var(--chip-on); color: var(--ink); margin-left: 4px; }
+.pp-dl { display: grid; grid-template-columns: auto 1fr; gap: 3px 10px; margin: 10px 0; font-size: 12.5px; }
+.pp-dl dt { color: var(--muted); }
+.pp-dl dd { margin: 0; user-select: text; overflow-wrap: anywhere; }
+.pp-warn { font-size: 11.5px; color: var(--ink-2); background: var(--chip); border-radius: 6px; padding: 6px 8px; margin-bottom: 8px; }
+.pp-links { display: flex; gap: 12px; flex-wrap: wrap; }
+.pp-links a { color: var(--accent); font-weight: 600; font-size: 12.5px; text-decoration: none; }
+.pp-links a:hover { text-decoration: underline; }
+.pp-prov h3 { font-family: var(--f-display); margin: 0 0 2px; font-size: 16px; }
+.pp-prov .sub { color: var(--muted); font-size: 12px; margin-bottom: 8px; }
+.pp-prov table { width: 100%; border-collapse: collapse; font-size: 12.5px; margin-bottom: 10px; }
+.pp-prov td { padding: 3px 0; border-bottom: 1px solid var(--line); }
+.pp-prov td:last-child { text-align: right; font-family: var(--f-mono); font-variant-numeric: tabular-nums; }
+.leaflet-tooltip.dlabel { background: transparent; border: 0; box-shadow: none; color: var(--muted); font-size: 11px; font-weight: 500; padding: 0; text-shadow: 0 0 3px var(--land), 0 0 3px var(--land); }
+.leaflet-tooltip.dlabel::before { display: none; }
+.leaflet-tooltip.ptip { background: var(--panel); color: var(--ink); border: 1px solid var(--line); box-shadow: var(--shadow); border-radius: 8px; font-family: var(--f-body); font-size: 12px; padding: 6px 9px; }
+.leaflet-tooltip.ptip::before { display: none; }
+
+.tip { position: fixed; z-index: 2000; pointer-events: none; background: var(--panel); color: var(--ink); border: 1px solid var(--line); border-radius: 8px; box-shadow: var(--shadow); padding: 8px 10px; font-size: 12px; min-width: 160px; }
+.tip h4 { margin: 0 0 4px; font-size: 12.5px; }
+.tip div { display: flex; gap: 8px; align-items: center; justify-content: space-between; }
+.tip div span:first-child { display: inline-flex; gap: 6px; align-items: center; }
+.tip i { width: 8px; height: 8px; border-radius: 2px; display: inline-block; }
+.tip b { font-family: var(--f-mono); font-weight: 500; font-variant-numeric: tabular-nums; }
+
+.boot { position: absolute; inset: 0; display: grid; place-items: center; color: var(--muted); font-size: 13px; z-index: 900; background: var(--sea); }
+
+@media (max-width: 820px) {
+  .app { display: flex; flex-direction: column; height: auto; }
+  .top { order: 0; }
+  .mapwrap { order: 1; height: 64vh; min-height: 380px; flex: none; }
+  .panel { order: 2; }
+  .panel { border-right: 0; overflow: visible; }
+  .sec { padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+  .legend { bottom: 12px; font-size: 11px; padding: 8px 10px; }
+  .legend .lg-shapes { display: none; }
+  .mapside { top: 10px; }
+  .mapctl { padding: 7px 9px; }
+  .mapctl .toggle { font-size: 11.5px; }
+  .top-right { margin-left: 0; width: 100%; justify-content: space-between; }
+}
+/* 2W additions */
+.demo-tag { font-family: var(--f-display); font-size: 11.5px; font-weight: 700; letter-spacing: .06em; color: var(--hi-ink); background: var(--hi); border-radius: 6px; padding: 4px 8px; white-space: nowrap; }
+.demo-sec { background: color-mix(in srgb, var(--hi) 22%, var(--panel)); }
+.demo-sec .note { color: var(--ink); }
+.note code { font-family: var(--f-mono); font-size: 11.5px; background: var(--chip); border-radius: 4px; padding: 0 4px; }
+.pp-rate { font-size: 12.5px; color: var(--ink-2); display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.pp-rate b { color: var(--ink); font-family: var(--f-mono); font-weight: 500; }
+.stars { color: #e3a008; letter-spacing: 1px; font-size: 13px; }
+.pp-dl a { color: var(--accent); font-weight: 600; text-decoration: none; }
+.li .badge { font-family: var(--f-mono); }
+[hidden] { display: none !important; }
+@media (prefers-reduced-motion: reduce) {
+  * { transition: none !important; animation: none !important; }
+}
+</style>
+
+<div class="app">
+  <header class="top">
+    <div class="mark">
+      <div class="mark-bar" aria-hidden="true"></div>
+      <div>
+        <h1 data-i18n="title">Thailand Motorcycle Shop Map</h1>
+        <p data-i18n="subtitle">2W aftermarket landscape from Google Maps, for the Michelin team</p>
+      </div>
+    </div>
+    <div class="top-right">
+      <span class="demo-tag" id="demo-tag" hidden></span>
+      <span class="asof" id="asof"></span>
+      <div class="seg" role="group" aria-label="Language">
+        <button id="lang-en" type="button" aria-pressed="true">EN</button>
+        <button id="lang-th" type="button" aria-pressed="false">ไทย</button>
+      </div>
+    </div>
+  </header>
+
+  <aside class="panel" id="panel">
+    <section class="sec demo-sec" id="demo-sec" hidden>
+      <p class="note" id="demo-note"></p>
+    </section>
+    <section class="sec">
+      <div class="search">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.5-3.5"></path></svg>
+        <input id="q" type="search" autocomplete="off" data-i18n-ph="searchPh" placeholder="Search shop, address, district or sub-district">
+      </div>
+    </section>
+
+    <section class="sec">
+      <h2><span data-i18n="category">Shop category</span><span class="aside"><button class="linkbtn" id="cat-all" type="button" data-i18n="all">All</button></span></h2>
+      <div class="brands" id="cats"></div>
+    </section>
+
+    <section class="sec">
+      <div class="field">
+        <span class="label" data-i18n="minRev">Google reviews</span>
+        <div class="seg" role="group" id="minrev" style="width:fit-content">
+          <button type="button" data-v="0" aria-pressed="true" data-i18n="revAll">All</button>
+          <button type="button" data-v="10" aria-pressed="false">10+</button>
+          <button type="button" data-v="50" aria-pressed="false">50+</button>
+          <button type="button" data-v="200" aria-pressed="false">200+</button>
+        </div>
+      </div>
+      <div class="field" id="brand-field">
+        <span class="label" data-i18n="sBrand">Showroom brand</span>
+        <div class="chips" id="sbrands"></div>
+      </div>
+      <div class="field">
+        <span class="label" data-i18n="region">Region</span>
+        <div class="chips" id="regions"></div>
+      </div>
+      <div class="field">
+        <span class="label" data-i18n="province">Province</span>
+        <div class="dd" id="dd">
+          <button class="dd-btn" id="dd-btn" type="button" aria-haspopup="true" aria-expanded="false"></button>
+          <div class="dd-pop" id="dd-pop" hidden>
+            <input type="search" id="dd-q" autocomplete="off" data-i18n-ph="provSearch" placeholder="Find a province">
+            <div class="dd-list" id="dd-list"></div>
+            <div class="dd-actions">
+              <button class="linkbtn" id="dd-clear" type="button" data-i18n="clear">Clear</button>
+              <button class="linkbtn" id="dd-done" type="button" data-i18n="done">Done</button>
+            </div>
+          </div>
+        </div>
+      </div>
+      <label class="toggle"><input type="checkbox" id="phone"> <span data-i18n="hasPhone">Only shops with a phone number</span></label>
+      <div class="row-between">
+        <label class="toggle"><input type="checkbox" id="approx" checked> <span data-i18n="incApprox">Include approximate locations</span></label>
+        <button class="linkbtn" id="reset" type="button" data-i18n="reset">Reset filters</button>
+      </div>
+    </section>
+
+    <section class="sec">
+      <h2 data-i18n="snapshot">Snapshot</h2>
+      <div class="kpis" id="kpis"></div>
+      <p class="insight" id="insight"></p>
+    </section>
+
+    <section class="sec">
+      <h2><span data-i18n="byRegion">Shops by region</span></h2>
+      <div class="stack" id="by-region"></div>
+    </section>
+
+    <section class="sec">
+      <h2><span data-i18n="topAreas">Top areas</span><span class="aside"><span class="seg sm" id="rank-lvl" role="group"><button type="button" data-v="p" aria-pressed="true" data-i18n="lvlP">Province</button><button type="button" data-v="d" aria-pressed="false" data-i18n="lvlD">District</button></span></span></h2>
+      <div class="stack" id="by-prov"></div>
+    </section>
+
+    <section class="sec">
+      <h2><span data-i18n="potTitle">Fewest shops for the population</span></h2>
+      <p class="note" id="pot-note"></p>
+      <div class="pot" id="pot"></div>
+    </section>
+
+    <section class="sec">
+      <h2><span data-i18n="gapsTitle">Coverage gaps</span><span class="aside label" id="gap-count"></span></h2>
+      <p class="note" id="gap-note"></p>
+      <div class="gaplist" id="gaps"></div>
+    </section>
+
+    <section class="sec">
+      <h2><span data-i18n="shops">Shops</span><span class="aside label" id="list-count"></span></h2>
+      <div class="seg sm" id="sort" role="group" style="width:fit-content">
+        <button type="button" data-v="rev" aria-pressed="true" data-i18n="sortRev">Most reviewed</button>
+        <button type="button" data-v="rate" aria-pressed="false" data-i18n="sortRate">Top rated</button>
+        <button type="button" data-v="area" aria-pressed="false" data-i18n="sortArea">By area</button>
+      </div>
+      <div class="list" id="list"></div>
+      <div class="row-between">
+        <button class="btn primary" id="copy" type="button" data-i18n="copy">Copy list for Excel</button>
+        <span class="note" id="copy-msg" aria-live="polite"></span>
+      </div>
+      <textarea class="copybox" id="copybox" hidden readonly aria-label="Shop list as tab-separated text"></textarea>
+    </section>
+
+    <section class="sec">
+      <h2 data-i18n="about">About the data</h2>
+      <p class="note" id="about-note"></p>
+      <p class="note" id="cat-note"></p>
+      <p class="note" id="src-note"></p>
+      <div style="overflow-x:auto"><table class="qual" id="qual"></table></div>
+    </section>
+  </aside>
+
+  <main class="mapwrap">
+    <div id="map" role="region" aria-label="Map of motorcycle shops in Thailand"></div>
+    <div class="boot" id="boot" data-i18n="loading">Loading map…</div>
+    <div class="mapnote" id="mapnote" hidden aria-live="polite"></div>
+    <div class="mapside">
+    <details class="mapctl" id="mapctl" open>
+      <summary data-i18n="layers">Map layers</summary>
+      <div class="mapctl-body">
+        <div class="field">
+          <label class="label" for="metric" data-i18n="colorBy">Color areas by</label>
+          <select id="metric">
+            <option value="count" data-i18n="mCount">Shop count</option>
+            <option value="pps" data-i18n="mPps">People per shop</option>
+          </select>
+        </div>
+        <div class="field">
+          <span class="label" data-i18n="shadeBy">Shade by</span>
+          <div class="seg sm" id="lvl" role="group">
+            <button type="button" data-v="auto" aria-pressed="true" data-i18n="lvlAuto">Auto</button>
+            <button type="button" data-v="p" aria-pressed="false" data-i18n="lvlP">Province</button>
+            <button type="button" data-v="d" aria-pressed="false" data-i18n="lvlD">District</button>
+            <button type="button" data-v="t" aria-pressed="false" data-i18n="lvlT">Sub-district</button>
+          </div>
+        </div>
+        <label class="toggle"><input type="checkbox" id="lyr-shade" checked> <span data-i18n="shade">Shade by shop count</span></label>
+        <label class="toggle"><input type="checkbox" id="lyr-gap"> <span data-i18n="gapToggle">Highlight gaps (0 shops)</span></label>
+        <label class="toggle"><input type="checkbox" id="lyr-names" checked> <span data-i18n="names">Area names</span></label>
+        <label class="toggle"><input type="checkbox" id="lyr-cluster" checked> <span data-i18n="cluster">Group nearby pins</span></label>
+        <label class="toggle" id="street-row" hidden><input type="checkbox" id="lyr-street"> <span data-i18n="street">Street map</span></label>
+      </div>
+    </details>
+    <button class="btn mapreset" id="map-reset" type="button" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7"></path><path d="M3 4v5h5"></path></svg><span id="map-reset-label">Reset filters</span></button>
+    </div>
+    <div class="legend" id="legend"></div>
+  </main>
+</div>
+<div class="tip" id="tip" hidden></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet.markercluster/1.5.3/leaflet.markercluster.js"></script>
+<script>
+const D = /*__DATA__*/null;
+const SUB_INLINE = /*__SUB__*/null;
+
+/* ------------------------------------------------------------------ strings */
+const LVL_NAME = { en: { p: "province", d: "district", t: "sub-district" }, th: { p: "จังหวัด", d: "อำเภอ", t: "ตำบล" } };
+const CAT_NAME = {
+  en: { traditional: "Traditional", retail: "Retail (chain)", parts: "Parts store", showroom: "Showroom" },
+  th: { traditional: "ร้านทั่วไป (Traditional)", retail: "ร้านเครือข่าย (Retail)", parts: "ร้านอะไหล่", showroom: "โชว์รูม" },
+};
+const CAT_SUB = {
+  en: { traditional: "Independent repair, tyre & service shops", retail: "Same shop name in several districts", parts: "Spare parts & accessories", showroom: "New-bike dealers" },
+  th: { traditional: "ร้านซ่อม ร้านยาง อิสระ", retail: "ชื่อร้านเดียวกันหลายอำเภอ / เชน", parts: "อะไหล่และของแต่ง", showroom: "ตัวแทนจำหน่ายรถใหม่" },
+};
+const T = {
+  en: {
+    title: "Thailand Motorcycle Shop Map", subtitle: "2W aftermarket landscape from Google Maps, for the Michelin team",
+    searchPh: "Search shop, address, district or sub-district", category: "Shop category", all: "All",
+    minRev: "Google reviews", revAll: "All", sBrand: "Showroom brand", hasPhone: "Only shops with a phone number",
+    region: "Region", province: "Province", provSearch: "Find a province", clear: "Clear", done: "Done", incApprox: "Include approximate locations",
+    reset: "Reset filters", snapshot: "Snapshot", byRegion: "Shops by region", topAreas: "Top areas",
+    shops: "Shops", copy: "Copy list for Excel", about: "About the data", sortRev: "Most reviewed", sortRate: "Top rated", sortArea: "By area",
+    loading: "Loading map…", layers: "Map layers", shadeBy: "Shade by", lvlAuto: "Auto", lvlP: "Province", lvlD: "District", lvlT: "Sub-district",
+    shade: "Shade by shop count", gapToggle: "Highlight gaps (0 shops)", names: "Area names", cluster: "Group nearby pins", street: "Street map",
+    allProv: "All provinces", nProv: n => `${n} provinces`,
+    kShops: "shops", kDist: "districts with a shop", kPhone: "have a phone number", kRev: "median Google reviews",
+    asof: d => `Google Maps, ${d}`, demoTag: "DEMO DATA",
+    demoNote: "<b>Demo data.</b> These shops are synthetic placeholders so the map can be reviewed. Run <code>scraper/scrape_gmaps.py</code> and rebuild to load the real Google Maps data.",
+    showing: (a, b) => b > a ? `first ${a} of ${b}` : `${b}`,
+    copied: n => `Copied ${n} rows. Paste into Excel.`, copyFail: "Copy is blocked here. Select the text below and copy it.",
+    noShops: "No shops match these filters.", shopsWord: n => n === 1 ? "shop" : "shops",
+    chain: "Chain / brand network", indep: "Independent", addr: "Address", phone: "Phone", district: "District", subdistrict: "Sub-district", prov: "Province",
+    gcat: "Google category", chainName: "Chain", web: "Website", reviews: n => `${n} ${n === 1 ? "review" : "reviews"}`, noReviews: "No reviews yet",
+    approxNote: s => s.prec === 1 ? `Approximate pin: Google gave no coordinates, so it is placed inside sub-district ${s.tam}.`
+      : s.prec === 2 ? `Approximate pin: Google gave no coordinates, so it is placed inside ${s.dist} district (the area searched).`
+      : "Approximate pin: placed in the province. Google gave no coordinates.",
+    gmapsOpen: "Open in Google Maps", gmapsFind: "Find in Google Maps", call: "Call",
+    filterProv: "Filter to this province", zoomHere: "Zoom to this area", areaTotal: n => `${n} ${n === 1 ? "shop" : "shops"} in current filters`,
+    more: n => `+ ${n} more`,
+    lgChain: "Chain / showroom", lgIndep: "Independent", lgApprox: "Approx. location",
+    lgDensity: l => `Shops per ${LVL_NAME.en[l]}`, lgGap: "No shop (gap)",
+    tamMissing: n => `${n} matching ${n === 1 ? "shop has" : "shops have"} only a district-level location and ${n === 1 ? "is" : "are"} not counted per sub-district.`,
+    loadingSub: "Loading sub-district boundaries…", subFail: "Sub-district boundaries could not be loaded. Showing districts.",
+    insightLead: (c, p) => `<strong>${c}</strong> shops make up <strong>${p}%</strong> of the shops in view.`,
+    insightProv: (p, n) => ` Most shops: <strong>${p}</strong> (${n}).`,
+    insightPps: v => ` One shop per <strong>${v}</strong> people.`,
+    insightTop: (n, r) => ` Most reviewed: <strong>${n}</strong> (${r} reviews).`,
+    colorBy: "Color areas by", mCount: "Shop count", mPps: "People per shop",
+    potTitle: "Fewest shops for the population",
+    potNote: "Provinces in scope with the most people for each shop in the current filters. Higher means fewer shops for the population. Click to filter.",
+    potSub: (n, pop) => `${n} shops · ${pop} people`, noShop: "no shop",
+    provOnly: "Population is by province, so this colouring stays at province level.",
+    lgTop: "darkest = most people per shop (or no shop)",
+    dPop: "Population", dPps: "People per shop",
+    srcNote: d => `Population: Department of Provincial Administration registered population, ${d.pop.asOf}, via thai-auto-data (CC BY 4.0). Boundaries: OpenGISData-Thailand (CC BY 4.0).`,
+    gapsTitle: "Coverage gaps", gapNote: (g, n) => `${g} of ${n} districts in scope have no shop in the current filters. Click one to zoom in.`,
+    gapNone: "Every district in scope has at least one shop in the current filters.",
+    aboutNote: d => `Shops were collected from Google Maps searches (repair, parts, showroom and tyre keywords) in every district${d.asOf ? `, ${d.asOf}` : ""}. ${fmt(d.dropped.read)} places were found; ${fmt(d.dropped.excluded)} were not motorcycle-related, ${fmt(d.dropped.closed)} were permanently closed and ${fmt(d.dropped.outside)} were outside Thailand, so they are not shown. Ratings, review counts and phone numbers are as shown on Google Maps when collected.`,
+    catNote: "<b>Categories</b> are set by rules on the Google category and shop name, in this order: <b>Showroom</b> (motorcycle dealer category, or a name with โชว์รูม/ตัวแทนจำหน่าย and a brand) → <b>Parts store</b> (parts/accessories category or name, not a repair shop) → <b>Retail</b> (a chain: the same name in 3+ districts with a branch word, or 6+ districts, or listed in chains.csv) → <b>Traditional</b> (all other motorcycle shops). Each shop's rule is in the Excel file (category_reason).",
+    qHead: ["Category", "Shops", "Exact GPS", "Approx.", "Phone", "Reviews"],
+  },
+  th: {
+    title: "แผนที่ร้านมอเตอร์ไซค์ประเทศไทย", subtitle: "ภาพรวมร้าน 2W จาก Google Maps สำหรับทีม Michelin",
+    searchPh: "ค้นหาร้าน ที่อยู่ อำเภอ หรือตำบล", category: "ประเภทร้าน", all: "ทั้งหมด",
+    minRev: "จำนวนรีวิว Google", revAll: "ทั้งหมด", sBrand: "แบรนด์โชว์รูม", hasPhone: "เฉพาะร้านที่มีเบอร์โทร",
+    region: "ภูมิภาค", province: "จังหวัด", provSearch: "ค้นหาจังหวัด", clear: "ล้าง", done: "เสร็จ", incApprox: "รวมร้านที่ตำแหน่งโดยประมาณ",
+    reset: "ล้างตัวกรอง", snapshot: "ภาพรวม", byRegion: "จำนวนร้านตามภูมิภาค", topAreas: "พื้นที่ที่มีร้านมากที่สุด",
+    shops: "รายชื่อร้าน", copy: "คัดลอกรายชื่อไป Excel", about: "เกี่ยวกับข้อมูล", sortRev: "รีวิวมากสุด", sortRate: "คะแนนสูงสุด", sortArea: "ตามพื้นที่",
+    loading: "กำลังโหลดแผนที่…", layers: "ชั้นข้อมูลแผนที่", shadeBy: "แรเงาตาม", lvlAuto: "อัตโนมัติ", lvlP: "จังหวัด", lvlD: "อำเภอ", lvlT: "ตำบล",
+    shade: "แรเงาตามจำนวนร้าน", gapToggle: "ไฮไลต์พื้นที่ว่าง (0 ร้าน)", names: "ชื่อพื้นที่", cluster: "รวมหมุดที่อยู่ใกล้กัน", street: "แผนที่ถนน",
+    allProv: "ทุกจังหวัด", nProv: n => `${n} จังหวัด`,
+    kShops: "ร้าน", kDist: "อำเภอที่มีร้าน", kPhone: "มีเบอร์โทร", kRev: "ค่ามัธยฐานรีวิว Google",
+    asof: d => `Google Maps ${d}`, demoTag: "ข้อมูลตัวอย่าง",
+    demoNote: "<b>ข้อมูลตัวอย่าง</b> ร้านทั้งหมดเป็นข้อมูลจำลองเพื่อดูหน้าตาแผนที่ ให้รัน <code>scraper/scrape_gmaps.py</code> แล้ว build ใหม่เพื่อแสดงข้อมูลจริงจาก Google Maps",
+    showing: (a, b) => b > a ? `${a} แรกจาก ${b}` : `${b}`,
+    copied: n => `คัดลอก ${n} แถวแล้ว วางใน Excel ได้เลย`, copyFail: "คัดลอกอัตโนมัติไม่ได้ กรุณาเลือกข้อความด้านล่างแล้วคัดลอก",
+    noShops: "ไม่พบร้านตามตัวกรองนี้", shopsWord: () => "ร้าน",
+    chain: "เครือข่าย / แบรนด์", indep: "ร้านอิสระ", addr: "ที่อยู่", phone: "โทร", district: "อำเภอ/เขต", subdistrict: "ตำบล/แขวง", prov: "จังหวัด",
+    gcat: "หมวดใน Google", chainName: "เครือข่าย", web: "เว็บไซต์", reviews: n => `${n} รีวิว`, noReviews: "ยังไม่มีรีวิว",
+    approxNote: s => s.prec === 1 ? `ตำแหน่งโดยประมาณ: Google ไม่มีพิกัด จึงวางหมุดภายในตำบล${s.tam}`
+      : s.prec === 2 ? `ตำแหน่งโดยประมาณ: Google ไม่มีพิกัด จึงวางหมุดภายในอำเภอ${s.dist} (พื้นที่ที่ค้นหา)`
+      : "ตำแหน่งโดยประมาณ: วางหมุดในจังหวัด เนื่องจาก Google ไม่มีพิกัด",
+    gmapsOpen: "เปิดใน Google Maps", gmapsFind: "ค้นหาใน Google Maps", call: "โทร",
+    filterProv: "กรองเฉพาะจังหวัดนี้", zoomHere: "ซูมไปพื้นที่นี้", areaTotal: n => `${n} ร้านตามตัวกรอง`,
+    more: n => `+ อีก ${n} ร้าน`,
+    lgChain: "เครือข่าย / โชว์รูม", lgIndep: "ร้านอิสระ", lgApprox: "ตำแหน่งโดยประมาณ",
+    lgDensity: l => `จำนวนร้านต่อ${LVL_NAME.th[l]}`, lgGap: "ไม่มีร้าน (พื้นที่ว่าง)",
+    tamMissing: n => `มี ${n} ร้านที่ทราบตำแหน่งเพียงระดับอำเภอ จึงไม่นับในระดับตำบล`,
+    loadingSub: "กำลังโหลดขอบเขตตำบล…", subFail: "โหลดขอบเขตตำบลไม่สำเร็จ แสดงระดับอำเภอแทน",
+    insightLead: (c, p) => `<strong>${c}</strong> คิดเป็น <strong>${p}%</strong> ของร้านที่แสดง`,
+    insightProv: (p, n) => ` จังหวัดที่มีร้านมากที่สุด: <strong>${p}</strong> (${n} ร้าน)`,
+    insightPps: v => ` เฉลี่ย 1 ร้านต่อประชากร <strong>${v}</strong> คน`,
+    insightTop: (n, r) => ` รีวิวมากที่สุด: <strong>${n}</strong> (${r} รีวิว)`,
+    colorBy: "ระบายสีพื้นที่ตาม", mCount: "จำนวนร้าน", mPps: "ประชากรต่อร้าน",
+    potTitle: "จังหวัดที่มีร้านน้อยเมื่อเทียบกับประชากร",
+    potNote: "จังหวัดในขอบเขตที่มีประชากรต่อร้านมากที่สุดตามตัวกรองปัจจุบัน ยิ่งสูงยิ่งมีร้านน้อยเมื่อเทียบกับประชากร คลิกเพื่อกรอง",
+    potSub: (n, pop) => `${n} ร้าน · ประชากร ${pop}`, noShop: "ไม่มีร้าน",
+    provOnly: "ข้อมูลประชากรเป็นรายจังหวัด จึงระบายสีได้เฉพาะระดับจังหวัด",
+    lgTop: "สีเข้มสุด = ประชากรต่อร้านมากสุด (หรือไม่มีร้าน)",
+    dPop: "ประชากร", dPps: "ประชากรต่อร้าน",
+    srcNote: d => `ประชากร: กรมการปกครอง ประชากรจากการทะเบียน ${d.pop.asOf} ผ่านโครงการ thai-auto-data (CC BY 4.0) ขอบเขตพื้นที่: OpenGISData-Thailand (CC BY 4.0)`,
+    gapsTitle: "พื้นที่ว่าง", gapNote: (g, n) => `${g} จาก ${n} อำเภอในขอบเขตนี้ยังไม่มีร้านตามตัวกรอง คลิกเพื่อซูมไปยังพื้นที่`,
+    gapNone: "ทุกอำเภอในขอบเขตนี้มีร้านอย่างน้อยหนึ่งร้านตามตัวกรอง",
+    aboutNote: d => `ข้อมูลร้านรวบรวมจากการค้นหาใน Google Maps (คำค้นร้านซ่อม อะไหล่ โชว์รูม และร้านยาง) ทุกอำเภอ${d.asOf ? ` เมื่อ ${d.asOf}` : ""} พบทั้งหมด ${fmt(d.dropped.read)} แห่ง ไม่แสดง ${fmt(d.dropped.excluded)} แห่งที่ไม่เกี่ยวกับมอเตอร์ไซค์ ${fmt(d.dropped.closed)} แห่งที่ปิดถาวร และ ${fmt(d.dropped.outside)} แห่งที่อยู่นอกประเทศไทย คะแนน จำนวนรีวิว และเบอร์โทร เป็นข้อมูลตามที่แสดงบน Google Maps ณ วันที่เก็บข้อมูล`,
+    catNote: "<b>การแบ่งประเภท</b> ใช้กฎจากหมวดหมู่ใน Google และชื่อร้าน ตามลำดับ: <b>โชว์รูม</b> (หมวดตัวแทนจำหน่ายรถจักรยานยนต์ หรือชื่อมีคำว่าโชว์รูม/ตัวแทนจำหน่ายพร้อมแบรนด์) → <b>ร้านอะไหล่</b> (หมวดหรือชื่อเป็นอะไหล่/ของแต่ง ที่ไม่ใช่ร้านซ่อม) → <b>Retail</b> (เครือข่าย: ชื่อเดียวกันใน 3 อำเภอขึ้นไปและมีคำว่าสาขา หรือ 6 อำเภอขึ้นไป หรืออยู่ใน chains.csv) → <b>Traditional</b> (ร้านมอเตอร์ไซค์อื่นทั้งหมด) เหตุผลของแต่ละร้านอยู่ในไฟล์ Excel (category_reason)",
+    qHead: ["ประเภท", "ร้าน", "พิกัดจริง", "โดยประมาณ", "มีเบอร์", "มีรีวิว"],
+  },
+};
+
+/* ------------------------------------------------------------------ data */
+const CATS = D.cats;                       // traditional, retail, parts, showroom
+const CAT_ORDER = ["showroom", "retail", "parts", "traditional"];
+const CAT_LETTER = { traditional: "T", retail: "R", parts: "P", showroom: "S" };
+const catVar = c => `var(--c-${c})`;
+const PROV = {};
+D.provinces.features.forEach(f => { PROV[f.properties.c] = f.properties; });
+const DIST = {};
+D.districts.features.forEach(f => { DIST[f.properties.a] = f.properties; });
+const TAM = {};
+let SUB = null;
+const REG = Object.fromEntries(D.regions.map(r => [r.k, r]));
+const S = D.shops.map((s, i) => ({
+  i, cat: CATS[s[0]], name: s[1], gcat: s[2], rating: s[3], rev: s[4] || 0, phone: s[5], addr: s[6], pc: s[7], dist: s[8],
+  ac: s[9], tc: s[10], tam: s[11], lat: s[12], lon: s[13], prec: s[14], url: s[15], chain: !!s[16] || s[0] === CATS.indexOf("showroom"),
+  chainName: s[17], brand: s[18] >= 0 ? D.brands[s[18]] : "", web: s[19],
+  r: PROV[s[7]].r,
+  hay: [s[1], s[2], s[6], s[8], s[11], s[17], PROV[s[7]].th, PROV[s[7]].en, s[9] && DIST[s[9]] ? DIST[s[9]].en : ""].join(" ").toLowerCase(),
+}));
+const present = new Set(S.map(s => s.cat));
+const BRANDS_PRESENT = D.brands.filter(b => S.some(s => s.brand === b));
+
+/* ------------------------------------------------------------------ state */
+const DEFAULT = () => ({ cats: CATS.filter(c => present.has(c)), minRev: 0, brands: [], regions: [], provs: [], q: "", approx: true, phone: false });
+let st = DEFAULT();
+let lang = "th";
+let view = { lvl: "auto", rank: "p", gap: false, names: true, metric: "count", sort: "rev" };
+const PP = D.pop.prov, DPOP = D.pop.dist || {};
+const HAS_DPOP = Object.keys(DPOP).length > 0;
+const LS = "2w-map-v1";
+try {
+  const saved = JSON.parse(localStorage.getItem(LS) || "null");
+  if (saved && saved.st) { st = Object.assign(DEFAULT(), saved.st); st.cats = st.cats.filter(c => present.has(c)); st.brands = st.brands.filter(b => BRANDS_PRESENT.includes(b)); }
+  if (saved && saved.lang) lang = saved.lang;
+  if (saved && saved.view) view = Object.assign(view, saved.view);
+} catch (e) {}
+const save = () => { try { localStorage.setItem(LS, JSON.stringify({ st, lang, view })); } catch (e) {} };
+const t = k => T[lang][k];
+const cName = c => CAT_NAME[lang][c];
+const pName = pc => lang === "th" ? PROV[pc].th : PROV[pc].en;
+const dName = ac => DIST[ac] ? (lang === "th" ? DIST[ac].th : DIST[ac].en) : "–";
+const tName = tc => TAM[tc] ? (lang === "th" ? TAM[tc].th : TAM[tc].en) : "–";
+const rName = k => lang === "th" ? REG[k].th : REG[k].en;
+const fmt = n => n.toLocaleString("en-US");
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+function match(s, except) {
+  if (except !== "cat" && !st.cats.includes(s.cat)) return false;
+  if (except !== "minrev" && s.rev < st.minRev) return false;
+  if (except !== "brand" && st.brands.length && !st.brands.includes(s.brand)) return false;
+  if (except !== "region" && st.regions.length && !st.regions.includes(s.r)) return false;
+  if (except !== "prov" && except !== "region" && st.provs.length && !st.provs.includes(s.pc)) return false;
+  if (st.phone && !s.phone) return false;
+  if (!st.approx && s.prec > 0) return false;
+  if (st.q && !s.hay.includes(st.q)) return false;
+  return true;
+}
+const filtered = () => S.filter(s => match(s));
+const inScope = pc => (!st.regions.length || st.regions.includes(PROV[pc].r)) && (!st.provs.length || st.provs.includes(pc));
+
+let counts = { p: {}, d: {}, t: {} }, tamMissing = 0;
+function computeCounts() {
+  counts = { p: {}, d: {}, t: {} }; tamMissing = 0;
+  S.forEach(s => {
+    if (!match(s, "region")) return;
+    counts.p[s.pc] = (counts.p[s.pc] || 0) + 1;
+    if (s.ac) counts.d[s.ac] = (counts.d[s.ac] || 0) + 1;
+    if (s.tc) counts.t[s.tc] = (counts.t[s.tc] || 0) + 1;
+    else if (inScope(s.pc)) tamMissing++;
+  });
+}
+
+/* ------------------------------------------------------------------ map */
+const $ = id => document.getElementById(id);
+const mq = matchMedia("(prefers-color-scheme: dark)");
+const isDark = () => document.documentElement.dataset.theme === "dark" || (document.documentElement.dataset.theme !== "light" && mq.matches);
+let C = {};
+function readTokens() {
+  const cs = getComputedStyle(document.documentElement), v = n => cs.getPropertyValue(n).trim();
+  C = { land: v("--land"), prov: v("--prov-stroke"), area: v("--area-stroke"), reg: v("--reg-stroke"), accent: v("--accent"),
+        gap: v("--gap"), gapOp: parseFloat(v("--gap-op")) || 0.6, ramp: [0, 1, 2, 3, 4, 5, 6].map(i => v("--s" + i)),
+        opp: [1, 2, 3, 4, 5, 6].map(i => v("--o" + i)) };
+}
+readTokens();
+
+const map = L.map("map", { zoomControl: true, attributionControl: true, minZoom: 5, maxZoom: 17, zoomSnap: 0.5 });
+map.attributionControl.setPrefix(false).addAttribution("Boundaries: OpenGISData-Thailand (CC BY 4.0) · Shops: Google Maps");
+[["areaPane", 350], ["linePane", 375], ["regPane", 380], ["labelPane", 390]].forEach(([n, z]) => {
+  const p = map.createPane(n); p.style.zIndex = z; if (n !== "areaPane") p.style.pointerEvents = "none";
+});
+const areaRenderer = L.canvas({ pane: "areaPane", padding: 0.4, tolerance: 1 });
+const provLines = L.geoJSON(D.provinces, { pane: "linePane", interactive: false, style: () => ({ color: C.prov, weight: 1, fill: false }) }).addTo(map);
+const provByCode = {};
+provLines.eachLayer(l => { provByCode[l.feature.properties.c] = l; });
+const regLayer = L.geoJSON(D.regionOutlines, { pane: "regPane", interactive: false, style: () => ({ color: C.reg, weight: 1.6, fill: false }) }).addTo(map);
+const labelLayer = L.layerGroup().addTo(map);
+map.fitBounds(provLines.getBounds(), { padding: [10, 10] });
+map.setMaxBounds(provLines.getBounds().pad(0.6));
+$("boot").hidden = true;
+
+const BINS = { p: [1, 25, 50, 100, 200, 400], d: [1, 3, 6, 10, 20, 40], t: [1, 2, 3, 5, 8, 12] };
+const BIN_LABELS = { p: ["0", "1", "25", "50", "100", "200", "400+"], d: ["0", "1", "3", "6", "10", "20", "40+"], t: ["0", "1", "2", "3", "5", "8", "12+"] };
+const binOf = (n, lvl) => n <= 0 ? 0 : BINS[lvl].reduce((k, lo, i) => n >= lo ? i + 1 : k, 0);
+const codeOf = (f, lvl) => lvl === "p" ? f.properties.c : lvl === "d" ? f.properties.a : f.properties.t;
+const provOf = (f, lvl) => lvl === "t" ? f.properties.a.slice(0, 2) : f.properties.c;
+const areaName = (lvl, code) => lvl === "p" ? pName(code) : lvl === "d" ? dName(code) : tName(code);
+const areaParent = (lvl, code) => lvl === "p" ? rName(PROV[code].r) : lvl === "d" ? pName(DIST[code].c) : `${dName(TAM[code].a)}, ${pName(TAM[code].a.slice(0, 2))}`;
+
+const metricLevels = m => m === "count" ? ["p", "d", "t"] : HAS_DPOP ? ["p", "d"] : ["p"];
+function metricVal(lvl, code) {
+  const pop = lvl === "p" ? PP[code] : DPOP[code];
+  const n = counts[lvl][code] || 0;
+  return pop == null ? null : n ? pop / n : Infinity;
+}
+let BRK = [];
+function computeBreaks() {
+  BRK = [];
+  if (view.metric === "count" || !curLvl || !metricLevels(view.metric).includes(curLvl)) return;
+  const codes = curLvl === "p" ? Object.keys(PROV).filter(inScope) : Object.keys(DIST).filter(a => inScope(DIST[a].c));
+  const vals = codes.map(c => metricVal(curLvl, c)).filter(v => v != null && isFinite(v)).sort((a, b) => a - b);
+  if (!vals.length) return;
+  for (let k = 1; k < 6; k++) BRK.push(vals[Math.min(vals.length - 1, Math.floor(vals.length * k / 6))]);
+}
+const classOf = v => v === Infinity ? 5 : BRK.reduce((k, b) => v >= b ? k + 1 : k, 0);
+const fmtK = v => v == null ? "–" : v === Infinity ? "∞" : v >= 1e6 ? (v / 1e6).toFixed(1) + "M" : v >= 1e4 ? Math.round(v / 1e3) + "k" : v >= 1000 ? (v / 1e3).toFixed(1) + "k" : v >= 100 ? String(Math.round(v)) : v.toFixed(1);
+const metricOn = lvl => view.metric !== "count" && metricLevels(view.metric).includes(lvl);
+
+let streetOn = false, streetLayer = null;
+function areaStyle(f, lvl) {
+  const n = counts[lvl][codeOf(f, lvl)] || 0, sc = inScope(provOf(f, lvl));
+  const shade = $("lyr-shade").checked;
+  let fill = C.land, op = streetOn ? 0 : 1;
+  if (metricOn(lvl)) {
+    const v = metricVal(lvl, codeOf(f, lvl));
+    if (v != null && BRK.length) { fill = C.opp[classOf(v)]; op = streetOn ? 0.6 : 0.95; }
+  } else if (shade && n > 0) { fill = C.ramp[binOf(n, lvl)]; op = streetOn ? 0.55 : 0.92; }
+  if (view.gap && n === 0 && sc) { fill = C.gap; op = C.gapOp; }
+  if (!sc) op *= 0.35;
+  const selProv = lvl === "p" && st.provs.includes(f.properties.c);
+  return { fillColor: fill, fillOpacity: op, color: selProv ? C.accent : lvl === "p" ? C.prov : C.area, weight: selProv ? 2.2 : lvl === "p" ? 0.8 : lvl === "d" ? 0.6 : 0.4, opacity: 1 };
+}
+
+const areaLayers = {};
+let curLvl = null, activeLayer = null, popupArea = null;
+function mkArea(fc, lvl) {
+  return L.geoJSON(fc, {
+    renderer: areaRenderer, pane: "areaPane", style: f => areaStyle(f, lvl),
+    onEachFeature: (f, l) => {
+      l.bindTooltip(() => {
+        const c = codeOf(f, lvl), n = counts[lvl][c] || 0;
+        const m = metricOn(lvl) ? `<br>${esc(t("dPps"))}: <b>${esc(fmtK(metricVal(lvl, c)))}</b>` : "";
+        return `<b>${esc(areaName(lvl, c))}</b> <span style="color:var(--muted)">${esc(areaParent(lvl, c))}</span><br>${fmt(n)} ${esc(t("shopsWord")(n))}${m}`;
+      }, { sticky: true, className: "ptip", direction: "top", offset: [0, -8] });
+      l.on("mouseover", () => { l.setStyle({ weight: 2, color: C.accent }); l.bringToFront(); });
+      l.on("mouseout", () => l.setStyle(areaStyle(f, lvl)));
+      l.on("click", e => areaPopup(e.latlng, lvl, codeOf(f, lvl), l));
+    },
+  });
+}
+function styleAll() {
+  computeBreaks();
+  if (activeLayer) activeLayer.eachLayer(l => l.setStyle(areaStyle(l.feature, curLvl)));
+  provLines.eachLayer(l => { const sel = curLvl !== "p" && st.provs.includes(l.feature.properties.c); l.setStyle({ color: sel ? C.accent : C.prov, weight: sel ? 2.2 : curLvl === "p" ? 0 : 1.1 }); });
+  regLayer.setStyle({ color: C.reg });
+}
+function wantLvl() {
+  const z = map.getZoom();
+  const l = view.lvl !== "auto" ? view.lvl : z < 8 ? "p" : z < 10.5 ? "d" : "t";
+  const ok = metricLevels(view.metric);
+  return ok.includes(l) ? l : ok.includes("d") && l === "t" ? "d" : "p";
+}
+function applyLevel(force) {
+  let l = wantLvl();
+  if (l === "t" && !SUB) { loadSub(); l = "d"; }
+  if (l === curLvl && !force) return;
+  if (activeLayer) map.removeLayer(activeLayer);
+  curLvl = l;
+  activeLayer = areaLayers[l] || (areaLayers[l] = mkArea(l === "p" ? D.provinces : l === "d" ? D.districts : SUB, l));
+  activeLayer.addTo(map);
+  styleAll(); renderLegend(); refreshLabels();
+}
+let subLoading = null;
+function mapNote(msg) { const n = $("mapnote"); n.textContent = msg || ""; n.hidden = !msg; }
+function loadSub() {
+  if (subLoading) return subLoading;
+  mapNote(t("loadingSub"));
+  subLoading = (SUB_INLINE ? Promise.resolve(SUB_INLINE) : fetch("subdistricts.json").then(r => { if (!r.ok) throw new Error(r.status); return r.json(); }))
+    .then(fc => { SUB = fc; fc.features.forEach(f => { TAM[f.properties.t] = f.properties; }); mapNote(""); applyLevel(); })
+    .catch(() => { mapNote(t("subFail")); setTimeout(() => mapNote(""), 5000); });
+  return subLoading;
+}
+function refreshLabels() {
+  labelLayer.clearLayers();
+  if (!view.names || curLvl === "p") return;
+  const z = map.getZoom();
+  if ((curLvl === "d" && z < 8.5) || (curLvl === "t" && z < 11)) return;
+  const b = map.getBounds(), feats = curLvl === "d" ? D.districts.features : SUB ? SUB.features : [];
+  const cnt = counts[curLvl], code = f => curLvl === "d" ? f.properties.a : f.properties.t;
+  const vis = feats.filter(f => b.contains(f.properties.lp)).sort((x, y) => (cnt[code(y)] || 0) - (cnt[code(x)] || 0));
+  const boxes = [];
+  for (const f of vis) {
+    const p = f.properties, name = lang === "th" ? p.th : p.en;
+    const pt = map.latLngToContainerPoint(p.lp), w = name.length * 6.2 + 8, h = 16;
+    const box = [pt.x - w / 2, pt.y - h / 2, pt.x + w / 2, pt.y + h / 2];
+    if (boxes.some(o => box[0] < o[2] && box[2] > o[0] && box[1] < o[3] && box[3] > o[1])) continue;
+    boxes.push(box);
+    if (boxes.length > 300) break;
+    labelLayer.addLayer(L.marker(p.lp, { pane: "labelPane", interactive: false, keyboard: false,
+      icon: L.divIcon({ className: "alabel", iconSize: [0, 0], html: `<span>${esc(name)}</span>` }) }));
+  }
+}
+
+function clusterIcon(c) {
+  const kids = c.getAllChildMarkers(), cnt = {};
+  kids.forEach(m => { cnt[m._s.cat] = (cnt[m._s.cat] || 0) + 1; });
+  let acc = 0; const stops = [];
+  CAT_ORDER.forEach(k => { if (!cnt[k]) return; const a0 = acc / kids.length * 360; acc += cnt[k]; stops.push(`${catVar(k)} ${a0}deg ${acc / kids.length * 360}deg`); });
+  const n = kids.length, size = n < 10 ? 30 : n < 50 ? 36 : n < 200 ? 44 : 52;
+  return L.divIcon({ className: "", iconSize: [size, size], html: `<div class="cl" style="width:${size}px;height:${size}px;background:conic-gradient(${stops.join(",")})"><span>${fmt(n)}</span></div>` });
+}
+const clusterOpts = { showCoverageOnHover: false, spiderfyOnMaxZoom: true, maxClusterRadius: 46, disableClusteringAtZoom: 14, iconCreateFunction: clusterIcon, chunkedLoading: true };
+let pinLayer = L.markerClusterGroup(clusterOpts).addTo(map);
+const markers = S.map(s => {
+  const cls = ["pin", s.chain ? "sq" : "", s.prec > 0 ? "ap" : ""].join(" ");
+  const m = L.marker([s.lat, s.lon], {
+    icon: L.divIcon({ className: "pw", iconSize: [24, 24], html: `<span class="${cls}" style="--c:${catVar(s.cat)}">${CAT_LETTER[s.cat]}</span>` }),
+    title: s.name, keyboard: false, riseOnHover: true,
+  });
+  m._s = s;
+  m.bindPopup(() => shopPopup(s), { maxWidth: 320, autoPanPaddingTopLeft: [20, 80] });
+  return m;
+});
+
+function gmapsUrl(s) {
+  if (s.url) return s.url;
+  if (s.prec === 0) return `https://www.google.com/maps/search/?api=1&query=${s.lat},${s.lon}`;
+  return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(s.name + " " + (s.addr || pName(s.pc)))}`;
+}
+const stars = r => { const f = Math.round(r * 2) / 2; return "★".repeat(Math.floor(f)) + (f % 1 ? "⯪" : "") + "☆".repeat(5 - Math.ceil(f)); };
+const telHref = p => "tel:" + String(p).replace(/[^\d+]/g, "");
+const hasTel = p => /\d{6,}/.test(String(p).replace(/\D/g, ""));
+function shopPopup(s) {
+  const rows = [
+    s.gcat && [t("gcat"), s.gcat],
+    s.chainName && s.cat !== "showroom" && [t("chainName"), s.chainName],
+    s.brand && [t("sBrand"), s.brand],
+    s.addr && [t("addr"), s.addr],
+    s.tam && [t("subdistrict"), s.tam],
+    [t("district"), s.dist || "–"],
+    [t("prov"), `${pName(s.pc)} · ${rName(s.r)}`],
+  ].filter(Boolean);
+  const phone = s.phone ? (hasTel(s.phone) ? `<a href="${esc(telHref(s.phone))}">${esc(s.phone)}</a>` : esc(s.phone)) : "–";
+  return `<div class="pp-brand"><i style="background:${catVar(s.cat)}"></i>${esc(cName(s.cat))}</div>
+    <div class="pp-name">${esc(s.name)}</div>
+    <div class="pp-rate">${s.rev ? `<span class="stars" aria-hidden="true">${stars(s.rating || 0)}</span> <b>${s.rating ? s.rating.toFixed(1) : "–"}</b> · ${esc(t("reviews")(fmt(s.rev)))}` : esc(t("noReviews"))}<span class="pp-tag">${s.chain ? t("chain") : t("indep")}</span></div>
+    <dl class="pp-dl"><dt>${esc(t("phone"))}</dt><dd>${phone}</dd>${rows.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join("")}</dl>
+    ${s.prec > 0 ? `<div class="pp-warn">${esc(t("approxNote")(s))}</div>` : ""}
+    <div class="pp-links"><a href="${esc(gmapsUrl(s))}" target="_blank" rel="noopener">${s.url ? t("gmapsOpen") : t("gmapsFind")} ↗</a>${s.web ? `<a href="${esc(s.web)}" target="_blank" rel="noopener">${esc(t("web"))} ↗</a>` : ""}</div>`;
+}
+function areaPopup(latlng, lvl, code, layer) {
+  const key = lvl === "p" ? "pc" : lvl === "d" ? "ac" : "tc";
+  const here = S.filter(s => s[key] === code && match(s, "region"));
+  const by = {}; here.forEach(s => { by[s.cat] = (by[s.cat] || 0) + 1; });
+  const rows = CAT_ORDER.filter(c => by[c]).map(c => `<tr><td><span class="pp-brand" style="text-transform:none;letter-spacing:0;font-size:12.5px"><i style="background:${catVar(c)}"></i>${esc(cName(c))}</span></td><td>${by[c]}</td></tr>`).join("");
+  const top = here.slice().sort((a, b) => b.rev - a.rev);
+  const names = lvl === "p" ? "" : top.slice(0, 6).map(s => `<li><i style="background:${catVar(s.cat)}"></i>${esc(s.name)}${s.rev ? ` <span style="color:var(--muted)">(${fmt(s.rev)})</span>` : ""}</li>`).join("") + (here.length > 6 ? `<li class="more">${esc(t("more")(here.length - 6))}</li>` : "");
+  popupArea = layer;
+  let dem = "";
+  if (lvl === "p" || (lvl === "d" && DPOP[code] != null)) {
+    const pop = lvl === "p" ? PP[code] : DPOP[code], n = here.length;
+    dem = `<dl class="pp-demand"><dt>${esc(t("dPop"))}</dt><dd>${fmt(pop)}</dd><dt>${esc(t("dPps"))}</dt><dd>${n ? fmt(Math.round(pop / n)) : esc(t("noShop"))}</dd></dl>`;
+  }
+  const btn = lvl === "p" ? `<button class="btn primary" type="button" data-filter-prov="${code}">${esc(t("filterProv"))}</button>` : `<button class="btn" type="button" data-zoom-area>${esc(t("zoomHere"))}</button>`;
+  L.popup({ maxWidth: 300 }).setLatLng(latlng).setContent(`<div class="pp-prov"><h3>${esc(areaName(lvl, code))}</h3><div class="sub">${esc(areaParent(lvl, code))} · ${esc(t("areaTotal")(here.length))}</div>${rows ? `<table>${rows}</table>` : ""}${dem}${names ? `<ul class="pp-list">${names}</ul>` : ""}${btn}</div>`).openOn(map);
+}
+map.on("popupopen", e => {
+  const el = e.popup.getElement();
+  const b = el.querySelector("[data-filter-prov]");
+  if (b) b.addEventListener("click", () => { st.provs = [b.dataset.filterProv]; map.closePopup(); update(true); });
+  const z = el.querySelector("[data-zoom-area]");
+  if (z && popupArea) z.addEventListener("click", () => { map.closePopup(); map.flyToBounds(popupArea.getBounds(), { padding: [40, 40], duration: 0.6, maxZoom: 14 }); });
+});
+map.on("zoomend", () => { $("map").classList.toggle("z-near", map.getZoom() >= 12); applyLevel(); });
+map.on("moveend", refreshLabels);
+
+const tileUrl = () => `https://{s}.basemaps.cartocdn.com/${isDark() ? "dark_all" : "light_all"}/{z}/{x}/{y}{r}.png`;
+(() => {
+  const img = new Image(); let done = false;
+  img.onload = () => { if (!done) { done = true; $("street-row").hidden = false; } };
+  img.onerror = () => { done = true; };
+  setTimeout(() => { done = true; }, 6000);
+  img.src = "https://a.basemaps.cartocdn.com/light_all/6/50/30.png";
+})();
+$("lyr-street").addEventListener("change", e => {
+  streetOn = e.target.checked;
+  if (streetOn) { streetLayer = L.tileLayer(tileUrl(), { subdomains: "abcd", maxZoom: 19, attribution: "© OpenStreetMap contributors © CARTO" }).addTo(map); map.setMaxZoom(18); }
+  else if (streetLayer) { map.removeLayer(streetLayer); streetLayer = null; map.setMaxZoom(17); }
+  styleAll();
+});
+function drawPins() {
+  const ms = markers.filter(m => match(m._s));
+  pinLayer.clearLayers();
+  if (pinLayer.addLayers) pinLayer.addLayers(ms); else ms.forEach(m => pinLayer.addLayer(m));
+}
+function fitScope() {
+  let b = null;
+  const codes = st.provs.length ? st.provs : st.regions.length ? Object.keys(PROV).filter(c => st.regions.includes(PROV[c].r)) : null;
+  if (codes) codes.forEach(c => { const lb = provByCode[c].getBounds(); b = b ? b.extend(lb) : L.latLngBounds(lb.getSouthWest(), lb.getNorthEast()); });
+  else b = provLines.getBounds();
+  map.flyToBounds(b, { padding: [30, 30], duration: 0.6, maxZoom: 11 });
+}
+const zoomToDistrict = ac => { const f = D.districts.features.find(x => x.properties.a === ac); if (f) map.flyToBounds(L.geoJSON(f).getBounds(), { padding: [40, 40], duration: 0.6, maxZoom: 13 }); };
+
+/* ------------------------------------------------------------------ panel */
+function renderStatic() {
+  document.documentElement.lang = lang;
+  document.querySelectorAll("[data-i18n]").forEach(el => { el.textContent = t(el.dataset.i18n); });
+  document.querySelectorAll("[data-i18n-ph]").forEach(el => { el.placeholder = t(el.dataset.i18nPh); });
+  $("lang-en").setAttribute("aria-pressed", lang === "en");
+  $("lang-th").setAttribute("aria-pressed", lang === "th");
+  $("asof").textContent = D.asOf ? t("asof")(D.asOf) : "";
+  $("asof").hidden = !D.asOf;
+  $("demo-tag").hidden = $("demo-sec").hidden = !D.demo;
+  $("demo-tag").textContent = t("demoTag");
+  $("demo-note").innerHTML = t("demoNote");
+  $("src-note").textContent = t("srcNote")(D);
+  $("about-note").textContent = t("aboutNote")(D);
+  $("cat-note").innerHTML = t("catNote");
+  const q = D.quality, h = t("qHead");
+  const pct = (a, b) => b ? Math.round(a / b * 100) + "%" : "–";
+  $("qual").innerHTML = `<tr>${h.map(x => `<th>${esc(x)}</th>`).join("")}</tr>` + CAT_ORDER.filter(c => q[c]).map(c => `<tr><td>${esc(cName(c))}</td><td>${fmt(q[c].n)}</td><td>${fmt(q[c].exact)}</td><td>${fmt(q[c].approx)}</td><td>${pct(q[c].phone, q[c].n)}</td><td>${pct(q[c].rated, q[c].n)}</td></tr>`).join("");
+}
+function renderCats() {
+  const facet = S.filter(s => match(s, "cat"));
+  const by = {}; facet.forEach(s => { const o = by[s.cat] = by[s.cat] || { n: 0, c: 0 }; o.n++; if (s.chain) o.c++; });
+  const max = Math.max(1, ...Object.values(by).map(o => o.n));
+  $("cats").innerHTML = CAT_ORDER.filter(c => present.has(c)).map(c => {
+    const o = by[c] || { n: 0, c: 0 }, on = st.cats.includes(c);
+    return `<button class="brand" type="button" data-c="${c}" aria-pressed="${on}">
+      <span class="sw" style="background:${catVar(c)}"></span>
+      <span class="nm">${esc(cName(c))}</span><span class="ct">${fmt(o.n)}</span>
+      <span class="bar"><i style="width:${o.n / max * 100}%;background:${catVar(c)}"></i></span>
+      <span class="sub">${esc(CAT_SUB[lang][c])}</span></button>`;
+  }).join("");
+}
+function renderBrandChips() {
+  const showOn = st.cats.includes("showroom") && BRANDS_PRESENT.length > 0;
+  $("brand-field").hidden = !showOn;
+  if (!showOn) return;
+  const by = {}; S.forEach(s => { if (s.brand && match(s, "brand")) by[s.brand] = (by[s.brand] || 0) + 1; });
+  $("sbrands").innerHTML = BRANDS_PRESENT.filter(b => by[b] || st.brands.includes(b)).sort((a, b) => (by[b] || 0) - (by[a] || 0))
+    .map(b => `<button class="chip" type="button" data-b="${esc(b)}" aria-pressed="${st.brands.includes(b)}">${esc(b)}<span class="n">${fmt(by[b] || 0)}</span></button>`).join("");
+}
+function renderRegions() {
+  const by = {}; S.forEach(s => { if (match(s, "region")) by[s.r] = (by[s.r] || 0) + 1; });
+  $("regions").innerHTML = D.regions.map(r => `<button class="chip" type="button" data-r="${r.k}" aria-pressed="${st.regions.includes(r.k)}">${esc(rName(r.k))}<span class="n">${fmt(by[r.k] || 0)}</span></button>`).join("");
+}
+function renderProvDropdown() {
+  const n = st.provs.length;
+  $("dd-btn").textContent = n === 0 ? t("allProv") : n === 1 ? pName(st.provs[0]) : n <= 3 ? st.provs.map(pName).join(", ") : t("nProv")(n);
+  if ($("dd-pop").hidden) return;
+  const q = $("dd-q").value.trim().toLowerCase();
+  let html = "";
+  D.regions.filter(r => !st.regions.length || st.regions.includes(r.k)).forEach(r => {
+    const ps = Object.keys(PROV).filter(c => PROV[c].r === r.k && (!q || PROV[c].th.includes(q) || PROV[c].en.toLowerCase().includes(q)))
+      .sort((a, b) => pName(a).localeCompare(pName(b), lang));
+    if (!ps.length) return;
+    html += `<div class="grp">${esc(rName(r.k))}</div>` + ps.map(c => `<label><input type="checkbox" data-p="${c}" ${st.provs.includes(c) ? "checked" : ""}> ${esc(pName(c))}<span class="n">${fmt(counts.p[c] || 0)}</span></label>`).join("");
+  });
+  $("dd-list").innerHTML = html || `<div class="empty" style="padding:6px">–</div>`;
+}
+function stackRow(label, tipHead, cnt, total, max, attrs, selected) {
+  const segs = CAT_ORDER.filter(c => cnt[c]).map(c => `<i style="width:${cnt[c] / max * 100}%;background:${catVar(c)}"></i>`).join("");
+  const tag = attrs ? "button" : "div";
+  return `<${tag} class="srow${selected ? " sel" : ""}" ${attrs || ""} data-tip='${esc(JSON.stringify({ h: tipHead, c: cnt }))}' ${attrs ? 'type="button"' : ""}><span class="snm">${esc(label)}</span><span class="strack">${segs}</span><span class="sv">${fmt(total)}</span></${tag}>`;
+}
+function renderCharts(rows) {
+  const byR = {}, byP = {}, byD = {};
+  const add = (o, k, c) => { (o[k] = o[k] || { _t: 0 })[c] = (o[k][c] || 0) + 1; o[k]._t++; };
+  rows.forEach(s => { add(byR, s.r, s.cat); add(byP, s.pc, s.cat); if (s.ac) add(byD, s.ac, s.cat); });
+  const maxR = Math.max(1, ...Object.values(byR).map(o => o._t));
+  $("by-region").innerHTML = rows.length ? D.regions.filter(r => byR[r.k]).sort((a, b) => byR[b.k]._t - byR[a.k]._t)
+    .map(r => stackRow(rName(r.k), rName(r.k), byR[r.k], byR[r.k]._t, maxR, `data-r="${r.k}"`, st.regions.includes(r.k))).join("") : `<div class="empty">${esc(t("noShops"))}</div>`;
+  const src = view.rank === "p" ? byP : byD;
+  const top = Object.keys(src).sort((a, b) => src[b]._t - src[a]._t).slice(0, 10);
+  const maxP = Math.max(1, ...top.map(c => src[c]._t));
+  $("rank-lvl").querySelectorAll("button").forEach(b => b.setAttribute("aria-pressed", b.dataset.v === view.rank));
+  $("by-prov").innerHTML = top.length ? top.map(c => view.rank === "p"
+    ? stackRow(pName(c), pName(c), src[c], src[c]._t, maxP, `data-p="${c}"`, st.provs.includes(c))
+    : stackRow(dName(c), `${dName(c)} · ${pName(DIST[c].c)}`, src[c], src[c]._t, maxP, `data-a="${c}"`, false)).join("") : `<div class="empty">${esc(t("noShops"))}</div>`;
+
+  const scopeD = D.districts.features.filter(f => inScope(f.properties.c)).length;
+  const covered = new Set(rows.map(s => s.ac).filter(Boolean)).size;
+  const withPhone = rows.length ? Math.round(rows.filter(s => s.phone).length / rows.length * 100) : 0;
+  const revs = rows.map(s => s.rev).sort((a, b) => a - b);
+  const median = revs.length ? revs[Math.floor(revs.length / 2)] : 0;
+  $("kpis").innerHTML = [[fmt(rows.length), t("kShops")], [`${fmt(covered)}<small>/${fmt(scopeD)}</small>`, t("kDist")], [withPhone + "%", t("kPhone")], [fmt(median), t("kRev")]]
+    .map(([v, l]) => `<div class="kpi"><b>${v}</b><span>${esc(l)}</span></div>`).join("");
+  const bc = {}, pc = {};
+  rows.forEach(s => { bc[s.cat] = (bc[s.cat] || 0) + 1; pc[s.pc] = (pc[s.pc] || 0) + 1; });
+  const lead = Object.keys(bc).sort((a, b) => bc[b] - bc[a])[0];
+  const topP = Object.keys(pc).sort((a, b) => pc[b] - pc[a])[0];
+  const best = rows.reduce((m, s) => !m || s.rev > m.rev ? s : m, null);
+  let ins = "";
+  if (lead && Object.keys(bc).length > 1) ins += t("insightLead")(esc(cName(lead)), Math.round(bc[lead] / rows.length * 100));
+  if (topP && Object.keys(pc).length > 1) ins += t("insightProv")(esc(pName(topP)), fmt(pc[topP]));
+  const scopePop = Object.keys(PROV).filter(inScope).reduce((a, c) => a + PP[c], 0);
+  if (rows.length && !st.q) ins += t("insightPps")(fmt(Math.round(scopePop / rows.length)));
+  if (best && best.rev) ins += t("insightTop")(esc(best.name), fmt(best.rev));
+  $("insight").innerHTML = ins || esc(rows.length ? "" : t("noShops"));
+}
+function renderPotential() {
+  $("pot-note").textContent = t("potNote");
+  const codes = Object.keys(PROV).filter(inScope).map(c => [c, metricVal("p", c)]).filter(([, v]) => v != null)
+    .sort((a, b) => b[1] - a[1]).slice(0, 10);
+  const max = Math.max(1, ...codes.map(([, v]) => isFinite(v) ? v : 0));
+  $("pot").innerHTML = codes.map(([c, v]) => `<button class="prow${st.provs.includes(c) ? " sel" : ""}" type="button" data-p="${c}">
+    <span class="pn">${esc(pName(c))}</span><span class="pb"><i style="width:${isFinite(v) ? v / max * 100 : 100}%"></i></span>
+    <span class="pv">${esc(isFinite(v) ? fmtK(v) : t("noShop"))}</span>
+    <span class="ps">${esc(t("potSub")(fmt(counts.p[c] || 0), fmtK(PP[c])))}</span></button>`).join("");
+}
+function renderGaps() {
+  const scope = D.districts.features.filter(f => inScope(f.properties.c));
+  const gaps = scope.filter(f => !counts.d[f.properties.a])
+    .sort((a, b) => pName(a.properties.c).localeCompare(pName(b.properties.c), lang) || dName(a.properties.a).localeCompare(dName(b.properties.a), lang));
+  $("gap-count").textContent = `${fmt(gaps.length)} / ${fmt(scope.length)}`;
+  $("gap-note").textContent = gaps.length ? t("gapNote")(fmt(gaps.length), fmt(scope.length)) : t("gapNone");
+  let html = "", lastP = null;
+  gaps.slice(0, 150).forEach(f => {
+    const p = f.properties;
+    if (p.c !== lastP) { html += `<div class="gp">${esc(pName(p.c))}</div>`; lastP = p.c; }
+    html += `<button class="gchip" type="button" data-a="${p.a}">${esc(dName(p.a))}</button>`;
+  });
+  if (gaps.length > 150) html += `<div class="gp">${esc(t("more")(gaps.length - 150))}</div>`;
+  $("gaps").innerHTML = html;
+  $("gaps").hidden = !gaps.length;
+}
+const LIST_MAX = 200;
+const SORTS = {
+  rev: (a, b) => b.rev - a.rev || (b.rating || 0) - (a.rating || 0),
+  rate: (a, b) => (b.rev >= 10) - (a.rev >= 10) || (b.rating || 0) - (a.rating || 0) || b.rev - a.rev,
+  area: (a, b) => a.r.localeCompare(b.r) || pName(a.pc).localeCompare(pName(b.pc), lang) || (a.dist || "").localeCompare(b.dist || "", "th") || a.name.localeCompare(b.name, "th"),
+};
+function renderList(rows) {
+  const sorted = rows.slice().sort(SORTS[view.sort] || SORTS.rev);
+  $("sort").querySelectorAll("button").forEach(b => b.setAttribute("aria-pressed", b.dataset.v === view.sort));
+  $("list-count").textContent = t("showing")(Math.min(LIST_MAX, rows.length), rows.length);
+  $("list").innerHTML = sorted.length ? sorted.slice(0, LIST_MAX).map(s => `<button class="li" type="button" data-i="${s.i}">
+    <span class="dot${s.chain ? " sq" : ""}" style="background:${catVar(s.cat)}"></span>
+    <span class="t">${esc(s.name)}</span>${s.rev ? `<span class="badge">★ ${s.rating ? s.rating.toFixed(1) : "–"} · ${fmt(s.rev)}</span>` : s.prec > 0 ? `<span class="badge">≈</span>` : "<span></span>"}
+    <span class="m">${esc(cName(s.cat))} · ${esc(s.dist ? s.dist + ", " : "")}${esc(pName(s.pc))}${s.phone ? " · " + esc(s.phone) : ""}</span></button>`).join("") : `<div class="empty" style="padding:12px">${esc(t("noShops"))}</div>`;
+  $("copy-msg").textContent = ""; $("copybox").hidden = true;
+}
+function renderLegend() {
+  const shade = $("lyr-shade").checked, lvl = curLvl || "p";
+  const metricBlock = metricOn(lvl) && BRK.length ? `<div><div class="lg-title">${esc(t("mPps"))}</div>
+    <div class="lg-ramp">${C.opp.map((c, i) => `<i style="background:var(--o${i + 1})"></i>`).join("")}</div>
+    <div class="lg-ramp-labels"><span></span>${BRK.map(b => `<span>${esc(fmtK(b))}</span>`).join("")}</div>
+    <div class="lg-foot">${esc(t("lgTop"))}</div>
+    ${view.lvl === "auto" && lvl === "p" && map.getZoom() >= 8 ? `<div class="lg-foot">${esc(t("provOnly"))}</div>` : ""}</div>` : "";
+  $("legend").innerHTML = `<div class="lg-row">${CAT_ORDER.filter(c => present.has(c) && st.cats.includes(c)).map(c => `<span class="lg-item"><span class="pin" style="--c:${catVar(c)};width:10px;height:10px"></span>${esc(cName(c))}</span>`).join("")}</div>
+    <div class="lg-row lg-shapes"><span class="lg-item"><span class="pin sq" style="--c:var(--ink-2);width:10px;height:10px"></span>${esc(t("lgChain"))}</span>
+    <span class="lg-item"><span class="pin" style="--c:var(--ink-2);width:10px;height:10px"></span>${esc(t("lgIndep"))}</span>
+    <span class="lg-item"><span class="pin ap" style="--c:var(--ink-2);width:10px;height:10px"></span>${esc(t("lgApprox"))}</span></div>
+    ${metricBlock}
+    ${shade && !metricBlock ? `<div><div class="lg-title">${esc(t("lgDensity")(lvl))}</div><div class="lg-ramp">${[0, 1, 2, 3, 4, 5, 6].map(i => `<i style="background:var(--s${i});${i === 0 ? "box-shadow:inset 0 0 0 1px var(--prov-stroke)" : ""}"></i>`).join("")}</div><div class="lg-ramp-labels">${BIN_LABELS[lvl].map(l => `<span>${l}</span>`).join("")}</div></div>` : ""}
+    ${view.gap ? `<div class="lg-row"><span class="lg-item"><i class="lg-gap"></i>${esc(t("lgGap"))}</span></div>` : ""}
+    ${lvl === "t" && tamMissing ? `<div class="lg-foot">${esc(t("tamMissing")(fmt(tamMissing)))}</div>` : ""}`;
+}
+function activeFilters() {
+  const all = DEFAULT();
+  return (st.cats.length !== all.cats.length ? 1 : 0) + (st.minRev ? 1 : 0) + st.brands.length + st.regions.length + st.provs.length
+    + (st.q ? 1 : 0) + (st.approx ? 0 : 1) + (st.phone ? 1 : 0);
+}
+function syncControls() {
+  $("metric").value = view.metric;
+  $("lvl").querySelectorAll("button").forEach(b => { b.disabled = b.dataset.v !== "auto" && !metricLevels(view.metric).includes(b.dataset.v); });
+  const n = activeFilters();
+  $("map-reset").disabled = !n;
+  $("map-reset-label").textContent = n ? `${t("reset")} (${n})` : t("reset");
+  $("minrev").querySelectorAll("button").forEach(b => b.setAttribute("aria-pressed", +b.dataset.v === st.minRev));
+  $("lvl").querySelectorAll("button").forEach(b => b.setAttribute("aria-pressed", b.dataset.v === view.lvl));
+  $("approx").checked = st.approx;
+  $("phone").checked = st.phone;
+  $("lyr-gap").checked = view.gap;
+  $("lyr-names").checked = view.names;
+}
+function update(refit) {
+  computeCounts();
+  const rows = filtered();
+  renderCats(); renderBrandChips(); renderRegions(); renderProvDropdown(); renderCharts(rows); renderPotential(); renderGaps(); renderList(rows);
+  syncControls();
+  styleAll(); renderLegend(); drawPins();
+  if (refit) fitScope();
+  save();
+}
+
+/* ------------------------------------------------------------------ events */
+$("cats").addEventListener("click", e => {
+  const b = e.target.closest("[data-c]"); if (!b) return;
+  const k = b.dataset.c;
+  st.cats = st.cats.includes(k) ? st.cats.filter(x => x !== k) : [...st.cats, k];
+  if (!st.cats.includes("showroom")) st.brands = [];
+  update();
+});
+$("cat-all").addEventListener("click", () => { st.cats = CATS.filter(c => present.has(c)); update(); });
+$("minrev").addEventListener("click", e => { const b = e.target.closest("[data-v]"); if (b) { st.minRev = +b.dataset.v; update(); } });
+$("sbrands").addEventListener("click", e => {
+  const b = e.target.closest("[data-b]"); if (!b) return;
+  const k = b.dataset.b;
+  st.brands = st.brands.includes(k) ? st.brands.filter(x => x !== k) : [...st.brands, k];
+  update();
+});
+$("regions").addEventListener("click", e => {
+  const b = e.target.closest("[data-r]"); if (!b) return;
+  const k = b.dataset.r;
+  st.regions = st.regions.includes(k) ? st.regions.filter(x => x !== k) : [...st.regions, k];
+  if (st.regions.length) st.provs = st.provs.filter(c => st.regions.includes(PROV[c].r));
+  update(true);
+});
+$("by-region").addEventListener("click", e => { const b = e.target.closest("[data-r]"); if (b) { st.regions = [b.dataset.r]; st.provs = []; update(true); } });
+$("by-prov").addEventListener("click", e => {
+  const b = e.target.closest("[data-p],[data-a]"); if (!b) return;
+  if (b.dataset.a) { zoomToDistrict(b.dataset.a); return; }
+  st.provs = st.provs.length === 1 && st.provs[0] === b.dataset.p ? [] : [b.dataset.p]; update(true);
+});
+$("rank-lvl").addEventListener("click", e => { const b = e.target.closest("[data-v]"); if (b) { view.rank = b.dataset.v; renderCharts(filtered()); save(); } });
+$("sort").addEventListener("click", e => { const b = e.target.closest("[data-v]"); if (b) { view.sort = b.dataset.v; renderList(filtered()); save(); } });
+$("gaps").addEventListener("click", e => { const b = e.target.closest("[data-a]"); if (b) { if (!view.gap) { view.gap = true; syncControls(); styleAll(); renderLegend(); save(); } zoomToDistrict(b.dataset.a); } });
+$("approx").addEventListener("change", e => { st.approx = e.target.checked; update(); });
+$("phone").addEventListener("change", e => { st.phone = e.target.checked; update(); });
+let qT; $("q").addEventListener("input", e => { clearTimeout(qT); qT = setTimeout(() => { st.q = e.target.value.trim().toLowerCase(); update(); }, 160); });
+const resetFilters = () => { st = DEFAULT(); $("q").value = ""; map.closePopup(); update(true); };
+$("reset").addEventListener("click", resetFilters);
+$("map-reset").addEventListener("click", resetFilters);
+const setLang = l => { lang = l; renderStatic(); update(); refreshLabels(); };
+$("lang-en").addEventListener("click", () => setLang("en"));
+$("lang-th").addEventListener("click", () => setLang("th"));
+$("lvl").addEventListener("click", e => { const b = e.target.closest("[data-v]"); if (!b) return; view.lvl = b.dataset.v; syncControls(); applyLevel(); save(); });
+$("lyr-shade").addEventListener("change", () => { styleAll(); renderLegend(); });
+$("metric").addEventListener("change", e => { view.metric = e.target.value; syncControls(); applyLevel(true); save(); });
+$("pot").addEventListener("click", e => { const b = e.target.closest("[data-p]"); if (!b) return; st.provs = st.provs.length === 1 && st.provs[0] === b.dataset.p ? [] : [b.dataset.p]; update(true); });
+$("lyr-gap").addEventListener("change", e => { view.gap = e.target.checked; styleAll(); renderLegend(); save(); });
+$("lyr-names").addEventListener("change", e => { view.names = e.target.checked; refreshLabels(); save(); });
+$("lyr-cluster").addEventListener("change", () => { map.removeLayer(pinLayer); pinLayer = $("lyr-cluster").checked ? L.markerClusterGroup(clusterOpts) : L.layerGroup(); pinLayer.addTo(map); drawPins(); });
+const openDD = open => { $("dd-pop").hidden = !open; $("dd-btn").setAttribute("aria-expanded", open); if (open) { $("dd-q").value = ""; renderProvDropdown(); $("dd-q").focus(); } };
+$("dd-btn").addEventListener("click", () => openDD($("dd-pop").hidden));
+$("dd-done").addEventListener("click", () => openDD(false));
+$("dd-clear").addEventListener("click", () => { st.provs = []; update(true); });
+$("dd-q").addEventListener("input", renderProvDropdown);
+$("dd-list").addEventListener("change", e => {
+  const c = e.target.dataset.p; if (!c) return;
+  st.provs = e.target.checked ? [...st.provs, c] : st.provs.filter(x => x !== c);
+  update(true);
+});
+document.addEventListener("click", e => { if (!$("dd").contains(e.target)) openDD(false); });
+document.addEventListener("keydown", e => { if (e.key === "Escape") openDD(false); });
+$("list").addEventListener("click", e => {
+  const b = e.target.closest("[data-i]"); if (!b) return;
+  const m = markers[+b.dataset.i];
+  if (window.matchMedia("(max-width: 820px)").matches) document.querySelector(".mapwrap").scrollIntoView({ behavior: "smooth" });
+  if (pinLayer.zoomToShowLayer) pinLayer.zoomToShowLayer(m, () => m.openPopup());
+  else { map.setView(m.getLatLng(), Math.max(map.getZoom(), 14)); m.openPopup(); }
+});
+$("copy").addEventListener("click", () => {
+  const rows = filtered().sort(SORTS[view.sort] || SORTS.rev);
+  const head = ["Category", "Shop name", "Google category", "Rating", "Reviews", "Phone", "Chain", "Showroom brand", "Region", "Province", "District", "Sub-district", "Address", "Lat", "Lon", "Location", "Google Maps", "Website"];
+  const clean = v => String(v ?? "").replace(/[\t\r\n]+/g, " ");
+  const tsv = [head.join("\t"), ...rows.map(s => [CAT_NAME.en[s.cat], s.name, s.gcat, s.rating ?? "", s.rev, s.phone, s.chainName, s.brand, REG[s.r].en, PROV[s.pc].en + " / " + PROV[s.pc].th, s.dist, s.tam, s.addr, s.lat, s.lon, ["Exact GPS", "Approx. (sub-district)", "Approx. (district)", "Approx. (province)"][s.prec], gmapsUrl(s), s.web].map(clean).join("\t"))].join("\n");
+  const fallback = () => { $("copy-msg").textContent = t("copyFail"); const box = $("copybox"); box.hidden = false; box.value = tsv; box.focus(); box.select(); };
+  try { navigator.clipboard.writeText(tsv).then(() => { $("copy-msg").textContent = t("copied")(fmt(rows.length)); }, fallback); } catch (e) { fallback(); }
+});
+const tip = $("tip");
+document.addEventListener("mousemove", e => {
+  const el = e.target.closest && e.target.closest("[data-tip]");
+  if (!el) { tip.hidden = true; return; }
+  const d = JSON.parse(el.dataset.tip);
+  const tot = CAT_ORDER.reduce((a, k) => a + (d.c[k] || 0), 0);
+  tip.innerHTML = `<h4>${esc(d.h)}</h4>` + CAT_ORDER.filter(c => d.c[c]).sort((a, b) => d.c[b] - d.c[a]).map(c => `<div><span><i style="background:${catVar(c)}"></i>${esc(cName(c))}</span><b>${fmt(d.c[c])} · ${Math.round(d.c[c] / tot * 100)}%</b></div>`).join("");
+  tip.hidden = false;
+  const r = tip.getBoundingClientRect();
+  tip.style.left = Math.min(e.clientX + 14, innerWidth - r.width - 8) + "px";
+  tip.style.top = Math.min(e.clientY + 14, innerHeight - r.height - 8) + "px";
+});
+const restyle = () => requestAnimationFrame(() => { readTokens(); styleAll(); if (streetLayer) streetLayer.setUrl(tileUrl()); });
+mq.addEventListener ? mq.addEventListener("change", restyle) : mq.addListener(restyle);
+new MutationObserver(restyle).observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
+if (window.matchMedia("(max-width: 820px)").matches) $("mapctl").removeAttribute("open");
+renderStatic();
+computeCounts();
+applyLevel(true);
+update();
+</script>

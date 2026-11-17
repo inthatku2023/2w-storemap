@@ -1,0 +1,8 @@
+__pycache__/
+*.pyc
+.DS_Store
+~$*.xlsx
+scraper/debug/
+data/raw/gmaps/*.progress.json
+data/raw/gmaps/*.progress.tmp
+.venv/

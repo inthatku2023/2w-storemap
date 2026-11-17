@@ -1,0 +1,2 @@
+place_key,category,note
+# Force a category for one shop: traditional, retail, parts, showroom or excluded. place_key is in data/processed/shops.csv.
