@@ -58,7 +58,7 @@ REGIONS = [
 ]
 ROYIN_TO_KEY = {"Central": "C", "North": "N", "Northeast": "NE", "East": "E", "West": "W", "South": "S"}
 PRECISION = ["exact", "subdistrict", "district", "province"]
-SHOWROOM_BRANDS = [b for b, _ in BRANDS] + ["Other"]
+SHOWROOM_BRANDS = [b for b, _ in BRANDS] + ["Used / multi-brand", "Other"]
 
 
 # --------------------------------------------------------------------------- utils

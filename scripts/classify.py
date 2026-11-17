@@ -53,7 +53,7 @@ BRANDS = [
 BRAND_RE = [(b, re.compile(p, re.I)) for b, p in BRANDS]
 
 TWO_WHEEL = re.compile(
-    r"มอเตอร์ไซ|มอไซ|มอ'ไซ|จักรยานยนต์|จยย|motor ?cycle|motorbike|motor ?bike|scooter|สกู๊ตเตอร์|"
+    r"มอเตอร์ไซ|มอไซ|มอ'ไซ|จักรยานยนต์|จยย|motor ?cycle|motorbike|motor ?bike|scooter|สกู๊?ตเตอร์|"
     r"big ?bike|บิ๊กไบค์|ไบค์|bike|ช่างมอ|รถสองล้อ|2 ?ล้อ|สองล้อ|ยางนอก|ยางใน|ปะยาง|" +
     "|".join(p for _, p in BRANDS), re.I)
 NOT_2W = re.compile(
@@ -61,7 +61,16 @@ NOT_2W = re.compile(
     r"cafe|คาเฟ่|โรงแรม|hotel|ธนาคาร|bank|โรงเรียน|school|วัด|temple|bicycle shop|จักรยาน(?!ยนต์)", re.I)
 
 # Google Maps categories (Thai and English UI)
-CAT_SHOWROOM = re.compile(r"ตัวแทนจำหน่ายรถจักรยานยนต์|ตัวแทนจำหน่ายรถสกู๊ตเตอร์|ผู้จำหน่ายรถจักรยานยนต์|"
+# The shop's own name saying "motorcycle" beats a Google category of car repair / car tyres
+# (Google often files small bike shops under the car categories). Plain "bike" is not enough: bicycles.
+NAME_2W = re.compile(r"มอเตอร์ไซ|มอไซ|มอ'ไซ|จักรยานยนต์|motor ?cycle|motorbike|มอเตอร์ไบ|มอเตอร์ใบ|สกู๊?ตเตอร์|scooter|"
+                     r"big ?bike|บิ๊กไบค์|บิ๊คไบค์", re.I)
+CAT_USED = re.compile(r"รถจักรยานยนต์มือสอง|used motorcycle|ร้านจำหน่ายรถจักรยานยนต์|motorcycle shop$", re.I)
+CAT_BRAND_DEALER = re.compile(r"ตัวแทนจำหน่ายรถ(ฮอนด้า|ยามาฮ่า|ซูซุกิ|ซูซูกิ|คาวาซากิ|บีเอ็มดับเบิลยู|เวสป้า)|"
+                              r"(honda|yamaha|suzuki|kawasaki|bmw|vespa) dealer", re.I)
+CAR_DEALER_NAME = re.compile(r"ออโตโมบิล|automobile|รถยนต์|\bcars?\b|auto ?(mall|sales)", re.I)
+RENTAL = re.compile(r"เช่า|rental", re.I)
+CAT_SHOWROOM = re.compile(r"ตัวแทนจำหน่ายรถจักรยานยนต์|ตัวแทนจำหน่ายรถสกู๊?ตเตอร์|ผู้จำหน่ายรถจักรยานยนต์|"
                           r"motorcycle dealer|motor scooter dealer|scooter dealer|"
                           r"ตัวแทนจำหน่าย(ฮอนด้า|ยามาฮ่า|ซูซูกิ|คาวาซากิ)|(honda|yamaha|suzuki|kawasaki|ducati|bmw|triumph|harley-davidson) motorcycle dealer", re.I)
 CAT_PARTS = re.compile(r"ร้านขายอะไหล่|อะไหล่รถจักรยานยนต์|ร้านอุปกรณ์รถจักรยานยนต์|อุปกรณ์เสริมรถ|"
@@ -147,14 +156,26 @@ def classify(rows: list[dict], config_dir: Path) -> dict:
         r["is_chain"] = bool(known or stem in auto_chains)
         r["chain_name"] = (known or stem) if r["is_chain"] else ""
         r["showroom_brand"] = ""
+        r["category"] = r["category_reason"] = ""
         if r["place_key"] in overrides:
             r["category"], r["category_reason"] = overrides[r["place_key"]], "manual override"
-        elif not TWO_WHEEL.search(both) and not CAT_SHOWROOM.search(gcat) and not CAT_PARTS.search(gcat):
+        elif RENTAL.search(gcat) and not NAME_REPAIR.search(name):
+            r["category"], r["category_reason"] = "excluded", f"rental: {gcat}"
+        elif CAT_BRAND_DEALER.search(gcat) and CAR_DEALER_NAME.search(name) and not NAME_2W.search(name):
+            r["category"], r["category_reason"] = "excluded", f"car dealer: {gcat}"
+        elif CAT_SHOWROOM.search(gcat) or CAT_BRAND_DEALER.search(gcat):
+            r["category"], r["category_reason"] = "showroom", f"Google category: {gcat}"
+        elif CAT_USED.search(gcat):
+            r["category"], r["category_reason"] = "showroom", f"used / multi-brand dealer: {gcat}"
+            r["_used"] = True
+        elif NAME_2W.search(name):
+            pass  # motorcycle shop by name, whatever Google's category: fall through to the rules below
+        elif not TWO_WHEEL.search(both) and not CAT_PARTS.search(gcat):
             r["category"], r["category_reason"] = "excluded", "not motorcycle-related"
         elif NOT_2W.search(gcat) and not TWO_WHEEL.search(gcat):
             r["category"], r["category_reason"] = "excluded", f"Google category: {gcat}"
-        elif CAT_SHOWROOM.search(gcat):
-            r["category"], r["category_reason"] = "showroom", f"Google category: {gcat}"
+        if r["category"]:
+            pass  # decided above
         elif NAME_SHOWROOM.search(name) and detect_brand(both):
             r["category"], r["category_reason"] = "showroom", "name: dealer/showroom + brand"
         elif NAME_SHOWROOM.search(name) and not NAME_REPAIR.search(name):
@@ -169,7 +190,7 @@ def classify(rows: list[dict], config_dir: Path) -> dict:
         else:
             r["category"], r["category_reason"] = "traditional", "independent shop"
         if r["category"] == "showroom":
-            r["showroom_brand"] = detect_brand(both) or "Other"
+            r["showroom_brand"] = detect_brand(both) or ("Used / multi-brand" if r.pop("_used", False) else "Other")
 
     chains = sorted(((s, len(d)) for s, d in districts.items() if s in auto_chains), key=lambda x: -x[1])
     return dict(chains=chains)

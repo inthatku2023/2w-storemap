@@ -74,11 +74,11 @@ Rules in `scripts/classify.py`, tested in this order (each shop's rule is saved 
 
 | Category | Rule |
 |---|---|
-| **Showroom** | Google category is a motorcycle dealer, or the name says โชว์รูม / ตัวแทนจำหน่าย / dealer (with a brand). Brand detected: Honda, Yamaha, Suzuki, Kawasaki, GPX, Vespa, BMW, Ducati, Triumph, Harley, KTM, Royal Enfield, CFMoto, Benelli, EV brands… |
+| **Showroom** | Google category is a new or used motorcycle dealer (or a Honda/Suzuki/… dealer whose name is not a car dealer), or the name says โชว์รูม / ตัวแทนจำหน่าย / dealer (with a brand). Brand detected: Honda, Yamaha, Suzuki, Kawasaki, GPX, Vespa, BMW, Ducati, Triumph, Harley, KTM, Royal Enfield, CFMoto, Benelli, EV brands… |
 | **Parts store** | Google category is a parts/accessories store, or the name says อะไหล่ / ประดับยนต์ / parts and not ซ่อม / repair |
 | **Retail (chain)** | the same shop name (branch suffix removed) in 3+ districts with a สาขา/branch word, or 6+ districts, or listed in `data/config/chains.csv` |
 | **Traditional** | every other motorcycle shop: independent repair, tyre and service shops |
-| *excluded* | not motorcycle-related (car garages, restaurants that matched the search…): listed in `data/processed/excluded.csv`, not on the map |
+| *excluded* | not motorcycle-related (car garages and car-tyre shops, rentals, restaurants that matched the search…). A name that says มอเตอร์ไซค์ / มอไซค์ / จักรยานยนต์ always counts, even when Google files the shop under a car category: listed in `data/processed/excluded.csv`, not on the map |
 
 `build.py` prints the auto-detected chains so you can check them. To fix a single shop, add its `place_key` and the
 right category to `data/config/overrides.csv`.
@@ -86,7 +86,7 @@ right category to `data/config/overrides.csv`.
 ## The map
 
 - Filters: category (with counts), Google review count (10+/50+/200+), showroom brand, region, province, search, phone-only, approximate locations
-- Base map (no API key needed): **Streets** (OpenStreetMap, Thai place names, default), **Light** (CARTO), **Satellite** (Esri imagery + labels), or **Plain** vector map. A base map is offered only if its tiles load, so inside a claude.ai Artifact (which blocks external tiles) the page falls back to Plain.
+- Base map (no API key needed): **Streets** (CARTO Voyager, OpenStreetMap data, default), **Light** (CARTO), **Satellite** (Esri imagery + labels), or **Plain** vector map. A base map is offered only if its tiles load, so inside a claude.ai Artifact (which blocks external tiles) the page falls back to Plain.
 - Pins: colour = category, square = chain/showroom, hollow = approximate location; clusters show the category mix
 - Shading by shop count at province / district / ตำบล (auto by zoom), **people per shop** (DOPA population), coverage gaps
 - Panel: KPIs (shops, districts covered, % with phone, median reviews), shops by region, top areas, provinces with fewest shops for the population, gap list, shop list sorted by reviews/rating, **Copy list for Excel**

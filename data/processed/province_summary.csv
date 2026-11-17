@@ -1,9 +1,9 @@
 ﻿province_code,province_th,province_en,region,shops_traditional,shops_retail,shops_parts,shops_showroom,shops_total,population,people_per_shop
-10,กรุงเทพมหานคร,Bangkok,Bangkok & Vicinity,109,0,7,1,117,5455020,46624.0
+10,กรุงเทพมหานคร,Bangkok,Bangkok & Vicinity,112,0,7,1,120,5455020,45458.0
 11,สมุทรปราการ,Samut Prakan,Bangkok & Vicinity,0,0,0,0,0,1380826,
 12,นนทบุรี,Nonthaburi,Bangkok & Vicinity,0,0,0,0,0,1317919,
-13,ปทุมธานี,Pathum Thani,Bangkok & Vicinity,51,0,4,1,56,1236471,22080.0
-14,พระนครศรีอยุธยา,Phra Nakhon Si Ayutthaya,Central,1,0,0,0,1,822720,822720.0
+13,ปทุมธานี,Pathum Thani,Bangkok & Vicinity,53,0,5,2,60,1236471,20608.0
+14,พระนครศรีอยุธยา,Phra Nakhon Si Ayutthaya,Central,2,0,0,0,2,822720,411360.0
 15,อ่างทอง,Ang Thong,Central,0,0,0,0,0,268875,
 16,ลพบุรี,Lopburi,Central,0,0,0,0,0,725266,
 17,สิงห์บุรี,Sing Buri,Central,0,0,0,0,0,199803,
@@ -13,9 +13,9 @@
 21,ระยอง,Rayong,Eastern,0,0,0,0,0,782171,
 22,จันทบุรี,Chanthaburi,Eastern,0,0,0,0,0,536388,
 23,ตราด,Trat,Eastern,0,0,0,0,0,226517,
-24,ฉะเชิงเทรา,Chachoengsao,Eastern,5,1,2,0,8,733131,91641.0
+24,ฉะเชิงเทรา,Chachoengsao,Eastern,6,1,2,0,9,733131,81459.0
 25,ปราจีนบุรี,Prachin Buri,Eastern,0,0,2,0,2,500607,250304.0
-26,นครนายก,Nakhon Nayok,Central,119,0,16,15,150,259770,1732.0
+26,นครนายก,Nakhon Nayok,Central,112,0,16,30,158,259770,1644.0
 27,สระแก้ว,Sa Kaeo,Eastern,0,0,0,0,0,562242,
 30,นครราชสีมา,Nakhon Ratchasima,Northeastern,0,0,0,0,0,2620172,
 31,บุรีรัมย์,Buriram,Northeastern,0,0,0,0,0,1566308,

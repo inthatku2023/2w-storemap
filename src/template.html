@@ -529,8 +529,8 @@ const CAT_NAME = {
   th: { traditional: "ร้านทั่วไป (Traditional)", retail: "ร้านเครือข่าย (Retail)", parts: "ร้านอะไหล่", showroom: "โชว์รูม" },
 };
 const CAT_SUB = {
-  en: { traditional: "Independent repair, tyre & service shops", retail: "Same shop name in several districts", parts: "Spare parts & accessories", showroom: "New-bike dealers" },
-  th: { traditional: "ร้านซ่อม ร้านยาง อิสระ", retail: "ชื่อร้านเดียวกันหลายอำเภอ / เชน", parts: "อะไหล่และของแต่ง", showroom: "ตัวแทนจำหน่ายรถใหม่" },
+  en: { traditional: "Independent repair, tyre & service shops", retail: "Same shop name in several districts", parts: "Spare parts & accessories", showroom: "New & used bike dealers" },
+  th: { traditional: "ร้านซ่อม ร้านยาง อิสระ", retail: "ชื่อร้านเดียวกันหลายอำเภอ / เชน", parts: "อะไหล่และของแต่ง", showroom: "ตัวแทนจำหน่ายรถใหม่และมือสอง" },
 };
 const T = {
   en: {
@@ -577,7 +577,7 @@ const T = {
     gapsTitle: "Coverage gaps", gapNote: (g, n) => `${g} of ${n} districts in scope have no shop in the current filters. Click one to zoom in.`,
     gapNone: "Every district in scope has at least one shop in the current filters.",
     aboutNote: d => `Shops were collected from Google Maps searches (repair, parts, showroom and tyre keywords) in every district${d.asOf ? `, ${d.asOf}` : ""}. ${fmt(d.dropped.read)} places were found; ${fmt(d.dropped.excluded)} were not motorcycle-related, ${fmt(d.dropped.closed)} were permanently closed and ${fmt(d.dropped.outside)} were outside Thailand, so they are not shown. Ratings, review counts and phone numbers are as shown on Google Maps when collected.`,
-    catNote: "<b>Categories</b> are set by rules on the Google category and shop name, in this order: <b>Showroom</b> (motorcycle dealer category, or a name with โชว์รูม/ตัวแทนจำหน่าย and a brand) → <b>Parts store</b> (parts/accessories category or name, not a repair shop) → <b>Retail</b> (a chain: the same name in 3+ districts with a branch word, or 6+ districts, or listed in chains.csv) → <b>Traditional</b> (all other motorcycle shops). Each shop's rule is in the Excel file (category_reason).",
+    catNote: "<b>Categories</b> are set by rules on the Google category and shop name, in this order: <b>Showroom</b> (new or used motorcycle dealer category, or a name with โชว์รูม/ตัวแทนจำหน่าย and a brand) → <b>Parts store</b> (parts/accessories category or name, not a repair shop) → <b>Retail</b> (a chain: the same name in 3+ districts with a branch word, or 6+ districts, or listed in chains.csv) → <b>Traditional</b> (all other motorcycle shops). A shop whose name says มอเตอร์ไซค์/มอไซค์/จักรยานยนต์ is kept even when Google files it as a car shop. Each shop's rule is in the Excel file (category_reason).",
     qHead: ["Category", "Shops", "Exact GPS", "Approx.", "Phone", "Reviews"],
   },
   th: {
@@ -624,7 +624,7 @@ const T = {
     gapsTitle: "พื้นที่ว่าง", gapNote: (g, n) => `${g} จาก ${n} อำเภอในขอบเขตนี้ยังไม่มีร้านตามตัวกรอง คลิกเพื่อซูมไปยังพื้นที่`,
     gapNone: "ทุกอำเภอในขอบเขตนี้มีร้านอย่างน้อยหนึ่งร้านตามตัวกรอง",
     aboutNote: d => `ข้อมูลร้านรวบรวมจากการค้นหาใน Google Maps (คำค้นร้านซ่อม อะไหล่ โชว์รูม และร้านยาง) ทุกอำเภอ${d.asOf ? ` เมื่อ ${d.asOf}` : ""} พบทั้งหมด ${fmt(d.dropped.read)} แห่ง ไม่แสดง ${fmt(d.dropped.excluded)} แห่งที่ไม่เกี่ยวกับมอเตอร์ไซค์ ${fmt(d.dropped.closed)} แห่งที่ปิดถาวร และ ${fmt(d.dropped.outside)} แห่งที่อยู่นอกประเทศไทย คะแนน จำนวนรีวิว และเบอร์โทร เป็นข้อมูลตามที่แสดงบน Google Maps ณ วันที่เก็บข้อมูล`,
-    catNote: "<b>การแบ่งประเภท</b> ใช้กฎจากหมวดหมู่ใน Google และชื่อร้าน ตามลำดับ: <b>โชว์รูม</b> (หมวดตัวแทนจำหน่ายรถจักรยานยนต์ หรือชื่อมีคำว่าโชว์รูม/ตัวแทนจำหน่ายพร้อมแบรนด์) → <b>ร้านอะไหล่</b> (หมวดหรือชื่อเป็นอะไหล่/ของแต่ง ที่ไม่ใช่ร้านซ่อม) → <b>Retail</b> (เครือข่าย: ชื่อเดียวกันใน 3 อำเภอขึ้นไปและมีคำว่าสาขา หรือ 6 อำเภอขึ้นไป หรืออยู่ใน chains.csv) → <b>Traditional</b> (ร้านมอเตอร์ไซค์อื่นทั้งหมด) เหตุผลของแต่ละร้านอยู่ในไฟล์ Excel (category_reason)",
+    catNote: "<b>การแบ่งประเภท</b> ใช้กฎจากหมวดหมู่ใน Google และชื่อร้าน ตามลำดับ: <b>โชว์รูม</b> (หมวดตัวแทนจำหน่ายรถจักรยานยนต์ทั้งรถใหม่และมือสอง หรือชื่อมีคำว่าโชว์รูม/ตัวแทนจำหน่ายพร้อมแบรนด์) → <b>ร้านอะไหล่</b> (หมวดหรือชื่อเป็นอะไหล่/ของแต่ง ที่ไม่ใช่ร้านซ่อม) → <b>Retail</b> (เครือข่าย: ชื่อเดียวกันใน 3 อำเภอขึ้นไปและมีคำว่าสาขา หรือ 6 อำเภอขึ้นไป หรืออยู่ใน chains.csv) → <b>Traditional</b> (ร้านมอเตอร์ไซค์อื่นทั้งหมด) ร้านที่ชื่อมีคำว่ามอเตอร์ไซค์/มอไซค์/จักรยานยนต์จะถูกนับเสมอ แม้ Google จัดเป็นร้านรถยนต์ เหตุผลของแต่ละร้านอยู่ในไฟล์ Excel (category_reason)",
     qHead: ["ประเภท", "ร้าน", "พิกัดจริง", "โดยประมาณ", "มีเบอร์", "มีรีวิว"],
   },
 };
@@ -916,8 +916,11 @@ map.on("moveend", refreshLabels);
 
 /* base maps without API keys. Each is offered only if a probe tile loads (a claude.ai Artifact blocks them all → plain vector map). */
 const BASES = {
-  streets: { url: () => "https://tile.openstreetmap.org/{z}/{x}/{y}.png", max: 19,
-             attr: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors', probe: "https://tile.openstreetmap.org/6/50/30.png" },
+  // CARTO Voyager (OpenStreetMap data). Not tile.openstreetmap.org: OSM's volunteer servers block requests
+  // without a Referer, i.e. every page opened from a file / email / Drive.
+  streets: { url: () => `https://{s}.basemaps.cartocdn.com/${isDark() ? "dark_all" : "rastertiles/voyager"}/{z}/{x}/{y}{r}.png`, sub: "abcd", max: 20,
+             attr: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors © <a href="https://carto.com/attributions">CARTO</a>',
+             probe: "https://a.basemaps.cartocdn.com/rastertiles/voyager/6/50/30.png" },
   light: { url: () => `https://{s}.basemaps.cartocdn.com/${isDark() ? "dark_all" : "light_all"}/{z}/{x}/{y}{r}.png`, sub: "abcd", max: 19,
            attr: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors © <a href="https://carto.com/attributions">CARTO</a>', probe: "https://a.basemaps.cartocdn.com/light_all/6/50/30.png" },
   sat: { url: () => "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", max: 19,
@@ -937,7 +940,7 @@ function applyBase() {
   streetOn = !!cfg;
   if (cfg) {
     streetLayer = L.tileLayer(cfg.url(), { subdomains: cfg.sub || "abc", maxZoom: cfg.max, attribution: cfg.attr, detectRetina: false }).addTo(map);
-    if (cfg.labels && baseOk.light) labelTiles = L.tileLayer(cfg.labels, { pane: "tileLabelPane", subdomains: "abcd", maxZoom: cfg.max }).addTo(map);
+    if (cfg.labels && (baseOk.streets || baseOk.light)) labelTiles = L.tileLayer(cfg.labels, { pane: "tileLabelPane", subdomains: "abcd", maxZoom: cfg.max }).addTo(map);
   }
   map.setMaxZoom(cfg ? cfg.max : 17);
   $("map").classList.toggle("tiles", streetOn);
