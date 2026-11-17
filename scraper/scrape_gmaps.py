@@ -297,7 +297,10 @@ class Scraper:
         self.out = Path(args.out) if args.out else (existing[-1] if args.resume_latest and existing
                                                     else OUT_DIR / f"gmaps_shops_{today}{suffix}.csv")
         self.progress_path = self.out.with_suffix(".progress.json")
-        self.done: set[str] = set(json.load(open(self.progress_path))) if self.progress_path.exists() else set()
+        self.done: set[str] = set()
+        if self.progress_path.exists():
+            with open(self.progress_path, encoding="utf-8") as f:
+                self.done = set(json.load(f))
         self.seen: set[str] = set()
         if self.out.exists():
             with open(self.out, encoding="utf-8-sig") as f:
@@ -314,7 +317,8 @@ class Scraper:
     def save_progress(self, key: str):
         self.done.add(key)
         tmp = self.progress_path.with_suffix(".tmp")
-        json.dump(sorted(self.done), open(tmp, "w"), ensure_ascii=False)
+        with open(tmp, "w", encoding="utf-8") as f:  # explicit UTF-8: Windows defaults to cp1252
+            json.dump(sorted(self.done), f, ensure_ascii=False)
         tmp.replace(self.progress_path)
 
     async def wait_unblocked(self):
