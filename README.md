@@ -86,6 +86,7 @@ right category to `data/config/overrides.csv`.
 ## The map
 
 - Filters: category (with counts), Google review count (10+/50+/200+), showroom brand, region, province, search, phone-only, approximate locations
+- Base map (no API key needed): **Streets** (OpenStreetMap, Thai place names, default), **Light** (CARTO), **Satellite** (Esri imagery + labels), or **Plain** vector map. A base map is offered only if its tiles load, so inside a claude.ai Artifact (which blocks external tiles) the page falls back to Plain.
 - Pins: colour = category, square = chain/showroom, hollow = approximate location; clusters show the category mix
 - Shading by shop count at province / district / ตำบล (auto by zoom), **people per shop** (DOPA population), coverage gaps
 - Panel: KPIs (shops, districts covered, % with phone, median reviews), shops by region, top areas, provinces with fewest shops for the population, gap list, shop list sorted by reviews/rating, **Copy list for Excel**
