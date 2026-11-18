@@ -1,34 +1,34 @@
 ﻿province_code,province_th,province_en,region,shops_traditional,shops_retail,shops_parts,shops_showroom,shops_total,population,people_per_shop
-10,กรุงเทพมหานคร,Bangkok,Bangkok & Vicinity,2499,38,824,855,4216,5455020,1294.0
-11,สมุทรปราการ,Samut Prakan,Bangkok & Vicinity,640,9,186,198,1033,1380826,1337.0
-12,นนทบุรี,Nonthaburi,Bangkok & Vicinity,520,6,163,203,892,1317919,1477.0
+10,กรุงเทพมหานคร,Bangkok,Bangkok & Vicinity,2503,34,824,855,4216,5455020,1294.0
+11,สมุทรปราการ,Samut Prakan,Bangkok & Vicinity,643,6,186,198,1033,1380826,1337.0
+12,นนทบุรี,Nonthaburi,Bangkok & Vicinity,521,5,163,203,892,1317919,1477.0
 13,ปทุมธานี,Pathum Thani,Bangkok & Vicinity,631,5,151,183,970,1236471,1275.0
 14,พระนครศรีอยุธยา,Phra Nakhon Si Ayutthaya,Central,414,4,78,124,620,822720,1327.0
 15,อ่างทอง,Ang Thong,Central,91,2,22,29,144,268875,1867.0
 16,ลพบุรี,Lopburi,Central,197,2,40,61,300,725266,2418.0
 17,สิงห์บุรี,Sing Buri,Central,59,0,9,20,88,199803,2270.0
 18,ชัยนาท,Chainat,Central,117,2,14,28,161,313759,1949.0
-19,สระบุรี,Saraburi,Central,230,3,57,63,353,639165,1811.0
-20,ชลบุรี,Chonburi,Eastern,1000,20,180,270,1470,1635525,1113.0
-21,ระยอง,Rayong,Eastern,539,23,113,164,839,782171,932.0
-22,จันทบุรี,Chanthaburi,Eastern,231,9,36,64,340,536388,1578.0
+19,สระบุรี,Saraburi,Central,231,2,57,63,353,639165,1811.0
+20,ชลบุรี,Chonburi,Eastern,1002,18,180,270,1470,1635525,1113.0
+21,ระยอง,Rayong,Eastern,540,22,113,164,839,782171,932.0
+22,จันทบุรี,Chanthaburi,Eastern,232,8,36,64,340,536388,1578.0
 23,ตราด,Trat,Eastern,58,2,11,27,98,226517,2311.0
-24,ฉะเชิงเทรา,Chachoengsao,Eastern,424,8,76,89,597,733131,1228.0
+24,ฉะเชิงเทรา,Chachoengsao,Eastern,426,6,76,89,597,733131,1228.0
 25,ปราจีนบุรี,Prachin Buri,Eastern,232,1,51,66,350,500607,1430.0
 26,นครนายก,Nakhon Nayok,Central,111,2,16,32,161,259770,1613.0
-27,สระแก้ว,Sa Kaeo,Eastern,194,5,23,33,255,562242,2205.0
+27,สระแก้ว,Sa Kaeo,Eastern,195,4,23,33,255,562242,2205.0
 30,นครราชสีมา,Nakhon Ratchasima,Northeastern,659,14,168,215,1056,2620172,2481.0
 31,บุรีรัมย์,Buriram,Northeastern,346,5,78,110,539,1566308,2906.0
 32,สุรินทร์,Surin,Northeastern,235,8,39,76,358,1360245,3800.0
 33,ศรีสะเกษ,Sisaket,Northeastern,272,4,48,88,412,1442013,3500.0
-34,อุบลราชธานี,Ubon Ratchathani,Northeastern,373,11,86,158,628,1867942,2974.0
-35,ยโสธร,Yasothon,Northeastern,94,3,17,56,170,525325,3090.0
-36,ชัยภูมิ,Chaiyaphum,Northeastern,213,7,56,66,342,1106404,3235.0
+34,อุบลราชธานี,Ubon Ratchathani,Northeastern,374,10,86,158,628,1867942,2974.0
+35,ยโสธร,Yasothon,Northeastern,95,2,17,56,170,525325,3090.0
+36,ชัยภูมิ,Chaiyaphum,Northeastern,214,6,56,66,342,1106404,3235.0
 37,อำนาจเจริญ,Amnat Charoen,Northeastern,60,1,13,19,93,372183,4002.0
-38,บึงกาฬ,Bueng Kan,Northeastern,114,9,14,35,172,418733,2434.0
+38,บึงกาฬ,Bueng Kan,Northeastern,115,8,14,35,172,418733,2434.0
 39,หนองบัวลำภู,Nong Bua Lamphu,Northeastern,126,2,22,43,193,504379,2613.0
-40,ขอนแก่น,Khon Kaen,Northeastern,482,15,106,213,816,1772381,2172.0
-41,อุดรธานี,Udon Thani,Northeastern,357,14,62,160,593,1552135,2617.0
+40,ขอนแก่น,Khon Kaen,Northeastern,483,14,106,213,816,1772381,2172.0
+41,อุดรธานี,Udon Thani,Northeastern,359,12,62,160,593,1552135,2617.0
 42,เลย,Loei,Northeastern,144,2,22,55,223,632187,2835.0
 43,หนองคาย,Nong Khai,Northeastern,104,2,26,55,187,511706,2736.0
 44,มหาสารคาม,Maha Sarakham,Northeastern,259,2,43,80,384,929952,2422.0
@@ -36,7 +36,7 @@
 46,กาฬสินธุ์,Kalasin,Northeastern,210,5,44,91,350,962444,2750.0
 47,สกลนคร,Sakon Nakhon,Northeastern,278,16,50,103,447,1137772,2545.0
 48,นครพนม,Nakhon Phanom,Northeastern,167,3,35,53,258,710740,2755.0
-49,มุกดาหาร,Mukdahan,Northeastern,83,4,19,44,150,350510,2337.0
+49,มุกดาหาร,Mukdahan,Northeastern,84,3,19,44,150,350510,2337.0
 50,เชียงใหม่,Chiang Mai,Northern,897,15,89,260,1261,1799019,1427.0
 51,ลำพูน,Lamphun,Northern,144,3,18,51,216,396753,1837.0
 52,ลำปาง,Lampang,Northern,212,2,26,71,311,704126,2264.0
