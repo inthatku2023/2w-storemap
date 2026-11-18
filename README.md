@@ -68,7 +68,8 @@ Districts that hit Google's ~120-result cap are re-searched per ตำบล aut
   in a row (blocked, offline, PC asleep) pause all workers and save screenshots to `scraper/debug/`.
 - If fewer than 30% of rated shops have a review count, it warns at once and saves example cards to `scraper/debug/`.
 - On every start it re-opens districts that have no shops in the CSV yet, and it exits with code 2 until every district
-  is done, so this loop (PowerShell) runs until the whole country is finished:
+  is done, so a retry loop runs until the whole country is finished. In **cmd**: `scraper\run_until_done.bat`
+  (extra options are passed on, e.g. `scraper\run_until_done.bat --shard 1/2`). In **PowerShell**:
 
 ```powershell
 while ($true) { .\.venv\Scripts\python.exe scraper/scrape_gmaps.py --workers 3 --resume-latest; if ($LASTEXITCODE -eq 0) { break }; Start-Sleep 60 }
