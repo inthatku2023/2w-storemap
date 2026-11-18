@@ -159,7 +159,8 @@ def load_scrape():
             k = clean(r.get("place_key"))
             if k and clean(r.get("name")):
                 r["source_file"] = f.name
-                rows[k] = r
+                # field by field: a later file's value wins, but an empty value never erases an earlier one
+                rows[k] = {**rows[k], **{c: v for c, v in r.items() if clean(v)}} if k in rows else r
         print(f"  {len(df):>6} rows ← {f.relative_to(ROOT)}")
     as_of = max((re.search(r"\d{4}-\d{2}-\d{2}", f.name) or [""])[0] for f in files) if not demo else ""
     return list(rows.values()), demo, as_of, [f.name for f in files]
@@ -311,11 +312,19 @@ def main():
 
     # ---- compact payload for the page
     prov_codes = {p["th"]: p["code"] for p in geo.provinces.values()}
+    # Compact: Google category as an index into a list, and the place id instead of the long place URL
+    # (the page rebuilds the link). This halves the page size.
+    gcats = sorted({clean(r.get("gmaps_category")) for r in rows})
+    gidx = {c: i for i, c in enumerate(gcats)}
+
+    def link(r):
+        k = r["place_key"]
+        return k if k.startswith("ChIJ") else clean(r.get("gmaps_url"))
     shops = [[
-        CATEGORIES.index(r["category"]), r["name"], clean(r.get("gmaps_category")),
+        CATEGORIES.index(r["category"]), r["name"], gidx[clean(r.get("gmaps_category"))],
         num(r.get("rating")), int(num(r.get("reviews")) or 0), clean(r.get("phone")), clean(r.get("address")),
         prov_codes[r["province"]], r["district"], r["amp_code"], r["tam_code"], r["tambon"],
-        round(r["lat"], 5), round(r["lon"], 5), PRECISION.index(r["precision"]), clean(r.get("gmaps_url")),
+        round(r["lat"], 5), round(r["lon"], 5), PRECISION.index(r["precision"]), link(r),
         1 if r["is_chain"] else 0, r["chain_name"], SHOWROOM_BRANDS.index(r["showroom_brand"]) if r["showroom_brand"] else -1,
         clean(r.get("website")),
     ] for r in rows]
@@ -327,7 +336,7 @@ def main():
         q["phone"] += bool(clean(r.get("phone")))
         q["rated"] += bool(num(r.get("reviews")))
     payload = dict(
-        demo=demo, asOf=as_of, files=files, cats=CATEGORIES, brands=SHOWROOM_BRANDS,
+        demo=demo, asOf=as_of, files=files, cats=CATEGORIES, brands=SHOWROOM_BRANDS, gcats=gcats,
         regions=[dict(k=k, en=en, th=th) for k, en, th in REGIONS],
         provinces=province_geojson(geo), regionOutlines=region_outlines(geo), districts=district_geojson(geo),
         shops=shops, quality=quality, dropped=dict(dropped, excluded=len(excluded), read=len(raw)), pop=pop,

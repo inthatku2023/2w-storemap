@@ -60,6 +60,20 @@ Districts that hit Google's ~120-result cap are re-searched per ตำบล aut
 > Automated scraping of Google Maps is against Google's Terms of Service. Keep the default delays, use the data for
 > internal market analysis, and consider the official Places API for production use.
 
+**Safety checks while it runs**
+
+- The browser window is opened **off-screen** (not headless): Google hides review counts from headless browsers.
+  `--show` puts it on screen; `--headless` is available but not recommended.
+- A search that comes back blank is **not** marked done (unless Google says "no results"), so it is retried. Six failures
+  in a row (blocked, offline, PC asleep) pause all workers and save screenshots to `scraper/debug/`.
+- If fewer than 30% of rated shops have a review count, it warns at once and saves example cards to `scraper/debug/`.
+- On every start it re-opens districts that have no shops in the CSV yet, and it exits with code 2 until every district
+  is done, so this loop (PowerShell) runs until the whole country is finished:
+
+```powershell
+while ($true) { .\.venv\Scripts\python.exe scraper/scrape_gmaps.py --workers 3 --resume-latest; if ($LASTEXITCODE -eq 0) { break }; Start-Sleep 60 }
+```
+
 ### 2. Build the map
 
 ```bash

@@ -644,11 +644,11 @@ const TAM = {};
 let SUB = null;
 const REG = Object.fromEntries(D.regions.map(r => [r.k, r]));
 const S = D.shops.map((s, i) => ({
-  i, cat: CATS[s[0]], name: s[1], gcat: s[2], rating: s[3], rev: s[4] || 0, phone: s[5], addr: s[6], pc: s[7], dist: s[8],
+  i, cat: CATS[s[0]], name: s[1], gcat: D.gcats[s[2]], rating: s[3], rev: s[4] || 0, phone: s[5], addr: s[6], pc: s[7], dist: s[8],
   ac: s[9], tc: s[10], tam: s[11], lat: s[12], lon: s[13], prec: s[14], url: s[15], chain: !!s[16] || s[0] === CATS.indexOf("showroom"),
   chainName: s[17], brand: s[18] >= 0 ? D.brands[s[18]] : "", web: s[19],
   r: PROV[s[7]].r,
-  hay: [s[1], s[2], s[6], s[8], s[11], s[17], PROV[s[7]].th, PROV[s[7]].en, s[9] && DIST[s[9]] ? DIST[s[9]].en : ""].join(" ").toLowerCase(),
+  hay: [s[1], D.gcats[s[2]], s[6], s[8], s[11], s[17], PROV[s[7]].th, PROV[s[7]].en, s[9] && DIST[s[9]] ? DIST[s[9]].en : ""].join(" ").toLowerCase(),
 }));
 const present = new Set(S.map(s => s.cat));
 const BRANDS_PRESENT = D.brands.filter(b => S.some(s => s.brand === b));
@@ -865,6 +865,7 @@ const markers = S.map(s => {
 });
 
 function gmapsUrl(s) {
+  if (s.url && s.url.startsWith("ChIJ")) return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(s.name)}&query_place_id=${s.url}`;
   if (s.url) return s.url;
   if (s.prec === 0) return `https://www.google.com/maps/search/?api=1&query=${s.lat},${s.lon}`;
   return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(s.name + " " + (s.addr || pName(s.pc)))}`;

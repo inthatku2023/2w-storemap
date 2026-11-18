@@ -164,7 +164,9 @@ JS_CARDS = r"""
     for (let i = 0; i < 3 && card && card.innerText.trim().length < 20; i++) card = card.parentElement;
     const text = card ? card.innerText : '';
     const star = card && card.querySelector('[role="img"][aria-label]');
-    out.push({ href: a.href, name: a.getAttribute('aria-label') || '', text, star: star ? star.getAttribute('aria-label') : '' });
+    const labels = card ? [...card.querySelectorAll('[aria-label]')].map(e => e.getAttribute('aria-label')).filter(l => l && l !== a.getAttribute('aria-label')).join(' | ') : '';
+    out.push({ href: a.href, name: a.getAttribute('aria-label') || '', text, star: star ? star.getAttribute('aria-label') : '', labels,
+               html: card ? card.outerHTML.slice(0, 6000) : '' });
   }
   return out;
 }
@@ -203,6 +205,8 @@ RATING = re.compile(r"(\d[.,]\d)")
 ICON = re.compile("[\ue000-\uf8ff]")  # Google's icon-font glyphs (accessibility, delivery…) in card text
 HOURS = re.compile(r"^(เปิด|ปิด|Open|Closed|Closes|Opens|เปิดตลอด|24 ชั่วโมง|ปิดถาวร|ปิดชั่วคราว|Permanently|Temporarily)", re.I)
 CARD_RATING = re.compile(r"(\d[.,]\d)\s*\(([\d,.]+\s*(?:K|k|พัน)?)\)")
+REV_WORD = re.compile(r"(?<![\d.,])([1-9][\d,.]*\s*(?:K|k|พัน)?)\s*(?:รายการ)?\s*(?:รีวิว|บทวิจารณ์|reviews?)", re.I)
+REV_PAREN = re.compile(r"\(\s*([1-9][\d,.]*\s*(?:K|k|พัน)?)\s*(?:รีวิว|reviews?)?\s*\)", re.I)
 
 
 def parse_status(text: str) -> str:
@@ -225,6 +229,15 @@ def parse_card(c: dict) -> dict:
         rating = float(r.group(1).replace(",", ".")) if r else None
         nums = re.findall(r"[\d,]+", c["star"].split(r.group(1), 1)[-1]) if r else []
         reviews = to_int(nums[0]) if nums else None
+    if rating is None:  # rating shown only as a bare "4.6" line
+        bare = next((l for l in lines[1:4] if re.fullmatch(r"\d[.,]\d", l)), None)
+        rating = float(bare.replace(",", ".")) if bare else None
+    if reviews is None and rating is not None:
+        # Google words/labels the count in several ways: "(22)", "22 รีวิว", "22 reviews", or only in an aria-label.
+        # Skip the first line (the shop name can contain "(2021)").
+        body = "\n".join(lines[1:]) + " | " + c.get("labels", "")
+        mm = REV_WORD.search(body) or REV_PAREN.search(body)
+        reviews = to_int(mm.group(1)) if mm else None
     # One line reads "Category · Address". Strip rating, phone and opening-hours
     # fragments first, so this also works when the card text is a single line.
     category = address = ""
@@ -274,6 +287,24 @@ class Blocked(Exception):
     """Google showed its 'unusual traffic' / CAPTCHA page."""
 
 
+class Empty(Exception):
+    """The search came back with nothing and Google did not say 'no results': treat as a failure,
+    not as a finished search (a blocked or broken page looks exactly like this)."""
+
+
+NO_RESULTS = re.compile(r"can't find|couldn't find|No results found|ไม่พบ|ไม่มีผลการค้นหา|ไม่สามารถค้นหา", re.I)
+STREAK = 6          # this many failed searches in a row (any worker) = Google blocking or network down
+ACCEPT_EMPTY = 3    # an isolated empty search is accepted as truly empty after this many runs
+
+
+async def says_no_results(page) -> bool:
+    try:
+        txt = await page.evaluate("() => document.body ? document.body.innerText.slice(0, 3000) : ''")
+    except Exception:
+        return False
+    return bool(NO_RESULTS.search(txt or ""))
+
+
 BLOCK_TEXT = re.compile(r"unusual traffic|การเข้าชมที่ผิดปกติ|ระบบของเราตรวจพบการเข้าชม|not a robot|ไม่ใช่โปรแกรมอัตโนมัติ", re.I)
 
 
@@ -303,10 +334,19 @@ class Scraper:
         if self.progress_path.exists():
             with open(self.progress_path, encoding="utf-8") as f:
                 self.done = set(json.load(f))
+        # searches that came back empty: {key: runs}. Survives restarts so a truly empty area is eventually accepted.
+        self.fail_path = self.out.with_suffix(".failures.json")
+        self.fails: dict[str, int] = {}
+        if self.fail_path.exists():
+            with open(self.fail_path, encoding="utf-8") as f:
+                self.fails = json.load(f)
         self.seen: set[str] = set()
+        self.has_rows: set[tuple[str, str]] = set()   # (province, district) with at least one row
         if self.out.exists():
             with open(self.out, encoding="utf-8-sig") as f:
-                self.seen = {r["place_key"] for r in csv.DictReader(f)}
+                for r in csv.DictReader(f):
+                    self.seen.add(r["place_key"])
+                    self.has_rows.add((r.get("query_province", ""), r.get("query_district", "")))
         new = not self.out.exists()
         self.fh = open(self.out, "a", newline="", encoding="utf-8-sig")
         self.w = csv.DictWriter(self.fh, fieldnames=FIELDS)
@@ -315,6 +355,12 @@ class Scraper:
         self.n_new = 0
         self.block_until = 0.0
         self.n_blocks = 0
+        self.n_rated = 0      # cards with a star rating this run …
+        self.n_rev = 0        # … and how many of those also have a review count
+        self.rev_warned = False
+        self.streak = 0       # consecutive failed searches across all workers
+        self.n_failed = 0     # searches left for the next run
+        self.n_dumps = 0
 
     def save_progress(self, key: str):
         self.done.add(key)
@@ -323,19 +369,42 @@ class Scraper:
             json.dump(sorted(self.done), f, ensure_ascii=False)
         tmp.replace(self.progress_path)
 
+    def save_fails(self):
+        tmp = self.fail_path.with_suffix(".ftmp")
+        with open(tmp, "w", encoding="utf-8") as f:
+            json.dump(self.fails, f, ensure_ascii=False)
+        tmp.replace(self.fail_path)
+
+    def reopen_empty_districts(self, areas, kws) -> None:
+        """Searches marked done for a district that has no rows at all are almost certainly false 'done's
+        (e.g. a night where Google returned blank pages). Clear them so this run repeats them."""
+        drop = set()
+        for a in areas:
+            if (a["pro"], a["amp"]) in self.has_rows:
+                continue
+            for k in self.done:
+                if k.startswith(a["code"] + "|") and self.fails.get(k, 0) < ACCEPT_EMPTY:
+                    drop.add(k)
+        if drop:
+            self.done -= drop
+            with open(self.progress_path, "w", encoding="utf-8") as f:
+                json.dump(sorted(self.done), f, ensure_ascii=False)
+            n = len({k.split("|")[0] for k in drop})
+            print(f"Re-opening {len(drop)} searches in {n} districts that have no shops in the CSV yet.")
+
     async def wait_unblocked(self):
         loop = asyncio.get_running_loop()
         while loop.time() < self.block_until:
             await asyncio.sleep(min(30, self.block_until - loop.time()))
 
-    def on_blocked(self, who: str):
+    def on_blocked(self, who: str, why: str = "Google is showing its 'unusual traffic' page."):
         loop = asyncio.get_running_loop()
         if loop.time() >= self.block_until:  # first worker to notice sets the cooldown for everyone
             self.n_blocks += 1
             mins = self.a.cooldown * min(self.n_blocks, 4)
             self.block_until = loop.time() + mins * 60
-            print(f"\n  !! {who}Google is showing its 'unusual traffic' page. All workers pause {mins:.0f} min. "
-                  f"(With --show you can solve the CAPTCHA in the window. If this keeps happening, use fewer --workers.)\n")
+            print(f"\n  !! {who}{why} All workers pause {mins:.0f} min. "
+                  f"(With --show you can see the browser. If this keeps happening, use fewer --workers.)\n")
 
     async def pause(self, lo=None, hi=None):
         await asyncio.sleep(random.uniform(lo or self.a.delay_min, hi or self.a.delay_max))
@@ -361,8 +430,10 @@ class Scraper:
             await page.wait_for_selector('div[role="feed"], h1', timeout=20000)
         except Exception:
             await check_blocked(page)
-            await self.dump(page, "no_results")
-            return [], False
+            if await says_no_results(page):
+                return [], False
+            await self.dump(page, "no_feed", force=True)
+            raise Empty()
         if not await page.query_selector('div[role="feed"]'):
             # Google jumped straight to a single place.
             if "/maps/place/" in page.url:
@@ -371,7 +442,10 @@ class Scraper:
                            lat=None, lon=None, website="", gmaps_url=page.url.split("?")[0], status="open")
                 merge_detail(row, d, page.url)
                 return [row], False
-            return [], False
+            if await says_no_results(page):
+                return [], False
+            await self.dump(page, "no_feed", force=True)
+            raise Empty()
         # Scroll the result list until Google says it's the end, or it stops growing.
         stale, last = 0, 0
         for _ in range(60):
@@ -387,8 +461,14 @@ class Scraper:
                 break
         cards = await page.evaluate(JS_CARDS)
         rows, keys = [], set()
+        bad = []
         for c in cards:
             r = parse_card(c)
+            if r["rating"] is not None:
+                self.n_rated += 1
+                self.n_rev += r["reviews"] is not None
+                if r["reviews"] is None and len(bad) < 5:
+                    bad.append(c)
             k = place_key(c["href"])
             if k in keys:
                 continue
@@ -396,8 +476,13 @@ class Scraper:
             r["place_key"] = k
             r["_href"] = c["href"]
             rows.append(r)
+        self.check_reviews(bad)
         if not rows:
-            await self.dump(page, "empty_feed")
+            await check_blocked(page)
+            if await says_no_results(page):
+                return [], False
+            await self.dump(page, "empty_feed", force=True)
+            raise Empty()
         return rows, len(rows) >= CAP
 
     async def detail(self, page, row: dict):
@@ -414,13 +499,18 @@ class Scraper:
         except Exception as e:  # keep the card data
             print(f"      ! detail failed for {row['name'][:40]}: {type(e).__name__}")
 
-    async def dump(self, page, tag: str):
-        if not self.a.debug:
+    async def dump(self, page, tag: str, force=False):
+        """Screenshot + HTML of a page that couldn't be read. Always kept for the first few failures of a run."""
+        if not (self.a.debug or (force and self.n_dumps < 15)):
             return
+        self.n_dumps += 1
         DEBUG_DIR.mkdir(parents=True, exist_ok=True)
         stamp = dt.datetime.now().strftime("%H%M%S")
-        await page.screenshot(path=str(DEBUG_DIR / f"{stamp}_{tag}.png"))
-        (DEBUG_DIR / f"{stamp}_{tag}.html").write_text(await page.content(), encoding="utf-8")
+        try:
+            await page.screenshot(path=str(DEBUG_DIR / f"{stamp}_{tag}.png"))
+            (DEBUG_DIR / f"{stamp}_{tag}.html").write_text(await page.content(), encoding="utf-8")
+        except Exception:
+            pass
 
     def write(self, rows, kw, area, tam):
         now = dt.datetime.now().isoformat(timespec="seconds")
@@ -434,6 +524,25 @@ class Scraper:
             self.w.writerow({k: ("" if v is None else v) for k, v in r.items()})
             self.n_new += 1
         self.fh.flush()
+
+    def check_reviews(self, bad: list):
+        """Review counts silently missing is how last night's run went wrong: say so loudly, early."""
+        if self.rev_warned or self.n_rated < 100 or self.n_rev / self.n_rated >= 0.3:
+            return
+        self.rev_warned = True
+        DEBUG_DIR.mkdir(parents=True, exist_ok=True)
+        sample = DEBUG_DIR / "cards_without_review_count.html"
+        sample.write_text("\n<hr>\n".join(f"<pre>{c.get('labels', '')}</pre>{c.get('html', '')}" for c in bad), encoding="utf-8")
+        print(f"\n  !! Only {self.n_rev}/{self.n_rated} rated shops have a review count. Google may be showing a different page "
+              f"layout. Example cards saved to {rel(sample)}. Stop (Ctrl+C) and send that file, or run with --show.\n")
+
+    def failed(self, who: str, key: str, q: str, why: str):
+        self.n_failed += 1
+        self.streak += 1
+        print(f"    {who}! {q}: {why} (will retry on the next run)")
+        if self.streak >= STREAK:
+            self.on_blocked(who, f"{self.streak} searches in a row failed or came back blank: Google may be blocking, "
+                                 f"or the network / PC went to sleep. Screenshots: scraper/debug/.")
 
     async def run_query(self, page, dpage, kw, area, tam=None, who="") -> bool:
         key = f"{area['code']}|{kw}|{tam or ''}"
@@ -453,13 +562,26 @@ class Scraper:
                 break
             except Blocked:
                 self.on_blocked(who)
+            except Empty:
+                # A lone blank result while other searches work is probably a genuinely empty area:
+                # accept it after ACCEPT_EMPTY runs. Blank results in a streak are never accepted.
+                self.fails[key] = self.fails.get(key, 0) + 1
+                self.save_fails()
+                if self.streak == 0 and self.fails[key] >= ACCEPT_EMPTY:
+                    rows, capped, fresh = [], False, []
+                    print(f"    {who}{q}: blank {self.fails[key]} times, accepted as no shops")
+                    break
+                self.failed(who, key, q, "blank result page")
+                await self.pause(3, 6)
+                return False
             except Exception as e:
-                print(f"    {who}! {q}: {type(e).__name__}: {str(e)[:120]}")
+                self.failed(who, key, q, f"{type(e).__name__}: {str(e).splitlines()[0][:100] if str(e) else ''}")
                 await self.pause(5, 10)
                 return False
         else:
-            print(f"    {who}! {q}: still blocked, skipped (re-run later to retry)")
+            self.failed(who, key, q, "still blocked")
             return False
+        self.streak = 0
         self.write(rows, kw, area, tam)
         self.save_progress(key)
         print(f"    {who}{q}: {len(rows)} places, {len(fresh)} new{' (capped)' if capped else ''}  [total new {self.n_new}]")
@@ -495,6 +617,7 @@ class Scraper:
             k, n = self.a.shard
             areas = areas[k - 1::n]
         kws = self.a.keywords or KEYWORDS
+        self.reopen_empty_districts(areas, kws)
         print(f"{len(areas)} districts × {len(kws)} keywords, {self.a.workers} worker(s) → {rel(self.out)}"
               + (f"  (shard {self.a.shard[0]} of {self.a.shard[1]})" if self.a.shard else ""))
         print(f"(already done: {len(self.done)} searches, {len(self.seen)} places)\n")
@@ -502,23 +625,38 @@ class Scraper:
         for i, a in enumerate(areas, 1):
             queue.put_nowait((i, a))
         async with async_playwright() as p:
-            browser = await launch_browser(p, self.a.browser, headless=not self.a.show)
+            mode = "show" if self.a.show else "headless" if self.a.headless else "offscreen"
+            browser = await launch_browser(p, self.a.browser, mode)
             try:
                 await asyncio.gather(*(self.worker(w + 1, browser, queue, kws, len(areas)) for w in range(self.a.workers)))
             finally:
                 await browser.close()
                 self.fh.close()
-        print(f"\nDone. {self.n_new} new places this run; {len(self.seen)} in {rel(self.out)}")
+        todo = sum(1 for a in areas for kw in kws if f"{a['code']}|{kw}|" not in self.done)
+        print(f"\n{self.n_new} new places this run; {len(self.seen)} in {rel(self.out)}")
+        if todo or self.n_failed:
+            print(f"NOT FINISHED: {todo} district searches still to do ({self.n_failed} failed this run). "
+                  f"Run the same command again with --resume-latest to continue.")
+            return 2
+        print("Finished: every district has been searched.")
+        return 0
 
 
-async def launch_browser(p, choice: str, headless: bool):
+# A visible browser window parked off-screen: Google serves headless browsers a page without review counts.
+WINDOW_ARGS = {"offscreen": ["--window-position=-2600,-2600", "--window-size=1280,900"], "show": [], "headless": []}
+NO_THROTTLE = ["--disable-background-timer-throttling", "--disable-backgrounding-occluded-windows", "--disable-renderer-backgrounding"]
+
+
+async def launch_browser(p, choice: str, mode: str):
     """Use an installed browser (Edge/Chrome) so no Playwright download is needed.
     Corporate networks often block that download."""
+    headless = mode == "headless"
     order = {"auto": ["msedge", "chrome", "chromium"]}.get(choice, [choice])
     errors = []
     for ch in order:
         try:
-            b = await p.chromium.launch(headless=headless, channel=None if ch == "chromium" else ch)
+            b = await p.chromium.launch(headless=headless, channel=None if ch == "chromium" else ch,
+                                        args=WINDOW_ARGS[mode] + NO_THROTTLE)
             print(f"Browser: {ch}")
             return b
         except Exception as e:
@@ -560,16 +698,19 @@ def main():
     ap.add_argument("--shard", type=parse_shard, metavar="K/N",
                     help="run only part K of N of the districts, e.g. 1/3 on PC 1, 2/3 on PC 2 … (each writes its own file)")
     ap.add_argument("--cooldown", type=float, default=10, help="minutes to pause when Google blocks (default 10, grows on repeats)")
-    ap.add_argument("--show", action="store_true", help="show the browser window")
+    ap.add_argument("--show", action="store_true", help="show the browser window on screen")
+    ap.add_argument("--headless", action="store_true",
+                    help="no browser window at all (not recommended: Google then hides review counts)")
     ap.add_argument("--browser", choices=["auto", "msedge", "chrome", "chromium"], default="auto",
                     help="installed browser to drive (default: Edge, then Chrome, then Playwright's Chromium)")
     ap.add_argument("--debug", action="store_true", help="save screenshots/HTML when a page can't be read")
     args = ap.parse_args()
     try:
-        asyncio.run(Scraper(args).run())
+        code = asyncio.run(Scraper(args).run())
     except KeyboardInterrupt:
         print("\nStopped. Run the same command again (add --resume-latest on another day) to continue.")
         sys.exit(130)
+    sys.exit(code)  # 2 = not finished, so a retry loop (see README) runs it again
 
 
 if __name__ == "__main__":

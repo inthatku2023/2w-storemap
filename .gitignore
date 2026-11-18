@@ -6,3 +6,5 @@ scraper/debug/
 data/raw/gmaps/*.progress.json
 data/raw/gmaps/*.progress.tmp
 .venv/
+data/raw/gmaps/*.failures.json
+data/raw/gmaps/*.ftmp

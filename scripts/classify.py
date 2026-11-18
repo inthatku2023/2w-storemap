@@ -63,8 +63,11 @@ NOT_2W = re.compile(
 # Google Maps categories (Thai and English UI)
 # The shop's own name saying "motorcycle" beats a Google category of car repair / car tyres
 # (Google often files small bike shops under the car categories). Plain "bike" is not enough: bicycles.
-NAME_2W = re.compile(r"มอเตอร์ไซ|มอไซ|มอ'ไซ|จักรยานยนต์|motor ?cycle|motorbike|มอเตอร์ไบ|มอเตอร์ใบ|สกู๊?ตเตอร์|scooter|"
+NAME_2W = re.compile(r"มอเตอร์ไซ|มอไซ|มอ'ไซ|จักรยานยนต์|motor ?cycle|motorbike|มอเตอร์ไบ|มอเตอร์ใบ|สกู๊?ตเตอร์|scooter|\bmoto\b|moto ?bike|"
                      r"big ?bike|บิ๊กไบค์|บิ๊คไบค์", re.I)
+# Brands that sell only motorcycles in Thailand (Honda / Suzuki also sell cars, so they can't be used this way)
+MOTO_BRAND = re.compile("|".join(p for b, p in BRANDS if b not in {"Honda", "Suzuki"}), re.I)
+DEALER_CAT = re.compile(r"ตัวแทนจำหน่าย|ผู้จำหน่าย|ผู้ค้า|dealer", re.I)
 CAT_USED = re.compile(r"รถจักรยานยนต์มือสอง|used motorcycle|ร้านจำหน่ายรถจักรยานยนต์|motorcycle shop$", re.I)
 CAT_BRAND_DEALER = re.compile(r"ตัวแทนจำหน่ายรถ(ฮอนด้า|ยามาฮ่า|ซูซุกิ|ซูซูกิ|คาวาซากิ|บีเอ็มดับเบิลยู|เวสป้า)|"
                               r"(honda|yamaha|suzuki|kawasaki|bmw|vespa) dealer", re.I)
@@ -101,11 +104,13 @@ def chain_stem(name: str) -> str:
 GENERIC = re.compile(r"ร้าน|ซ่อม|มอเตอร์ไซค์|มอเตอร์ไซด์|มอไซค์|รถจักรยานยนต์|จักรยานยนต์|อะไหล่|ยาง|ช่าง|อู่|"
                      r"บริการ|เซอร์วิส|service|motor ?cycle|motor|shop|repair|parts|tire|tyre|bike|ไบค์|"
                      r"ยนต์|การช่าง|ประดับยนต์|ปะ|เปลี่ยน|ถ่าย|น้ำมันเครื่อง|และ|\d+|\s", re.I)
+# More words that describe a shop rather than name it (misspellings, "mobile", "showroom", "used", brands)
+GENERIC2 = re.compile(r"มอเตอร์ไซต์|ไซต์|ไซด์|นอกสถานที่|โชว์รูม|มือสอง|ฮอนด้า|ยามาฮ่า|ซูซูกิ|คาวาซากิ|honda|yamaha|suzuki|kawasaki", re.I)
 HAS_BRANCH = re.compile(r"สาขา|branch|\(.+\)", re.I)
 
 
 def chain_candidate(stem: str) -> bool:
-    core = GENERIC.sub("", stem)
+    core = GENERIC2.sub("", GENERIC.sub("", stem))
     return len(core) >= 3 and not stem.startswith("ช่าง")
 
 
@@ -168,7 +173,9 @@ def classify(rows: list[dict], config_dir: Path) -> dict:
         elif CAT_USED.search(gcat):
             r["category"], r["category_reason"] = "showroom", f"used / multi-brand dealer: {gcat}"
             r["_used"] = True
-        elif NAME_2W.search(name):
+        elif DEALER_CAT.search(gcat) and MOTO_BRAND.search(name) and not CAR_DEALER_NAME.search(name):
+            r["category"], r["category_reason"] = "showroom", f"motorcycle-only brand in name, Google category: {gcat}"
+        elif NAME_2W.search(name) or MOTO_BRAND.search(name):
             pass  # motorcycle shop by name, whatever Google's category: fall through to the rules below
         elif not TWO_WHEEL.search(both) and not CAT_PARTS.search(gcat):
             r["category"], r["category_reason"] = "excluded", "not motorcycle-related"
