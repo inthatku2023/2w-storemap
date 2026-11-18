@@ -325,8 +325,10 @@ class Scraper:
         today = dt.date.today().isoformat()
         OUT_DIR.mkdir(parents=True, exist_ok=True)
         # --shard k/N writes its own file (…_part2of3.csv); build.py merges every gmaps_shops_*.csv
-        suffix = f"_part{args.shard[0]}of{args.shard[1]}" if args.shard else ""
-        existing = sorted(f for f in OUT_DIR.glob(f"gmaps_shops_*{suffix}.csv") if suffix or "_part" not in f.name)
+        # --refresh-reviews writes its own file too (…_reviews.csv), so --resume-latest never picks the old file
+        suffix = (f"_part{args.shard[0]}of{args.shard[1]}" if args.shard else "") + ("_reviews" if args.refresh_reviews else "")
+        existing = sorted(f for f in OUT_DIR.glob(f"gmaps_shops_*{suffix}.csv")
+                          if (args.shard or "_part" not in f.name) and (args.refresh_reviews or "_reviews" not in f.name))
         self.out = Path(args.out) if args.out else (existing[-1] if args.resume_latest and existing
                                                     else OUT_DIR / f"gmaps_shops_{today}{suffix}.csv")
         self.progress_path = self.out.with_suffix(".progress.json")
@@ -374,6 +376,25 @@ class Scraper:
         with open(tmp, "w", encoding="utf-8") as f:
             json.dump(self.fails, f, ensure_ascii=False)
         tmp.replace(self.fail_path)
+
+    def low_review_areas(self, areas):
+        """Districts where most rated shops have no review count in ANY scrape file (scraped before the
+        review fix). Re-checked on every start, so finished districts drop out and a rerun continues."""
+        rated, with_rev = {}, {}
+        for f in sorted(OUT_DIR.glob("gmaps_shops_*.csv")):
+            with open(f, encoding="utf-8-sig") as fh:
+                for r in csv.DictReader(fh):
+                    if not r.get("rating"):
+                        continue
+                    k = (r.get("query_province", ""), r.get("query_district", ""))
+                    rated.setdefault(k, set()).add(r["place_key"])
+                    if r.get("reviews"):
+                        with_rev.setdefault(k, set()).add(r["place_key"])
+        low = [a for a in areas if (k := (a["pro"], a["amp"])) in rated
+               and len(with_rev.get(k, set())) / len(rated[k]) < 0.5]
+        provs = sorted({a["pro"] for a in low})
+        print(f"--refresh-reviews: {len(low)} districts in {len(provs)} provinces still lack review counts.")
+        return low
 
     def reopen_empty_districts(self, areas, kws) -> None:
         """Searches marked done for a district that has no rows at all are almost certainly false 'done's
@@ -623,6 +644,8 @@ class Scraper:
         from playwright.async_api import async_playwright
 
         areas = load_areas(self.a.provinces, self.a.districts)
+        if self.a.refresh_reviews:
+            areas = self.low_review_areas(areas)
         if self.a.shard:
             k, n = self.a.shard
             areas = areas[k - 1::n]
@@ -703,6 +726,9 @@ def main():
     ap.add_argument("--delay-max", type=float, default=5.0)
     ap.add_argument("--hl", default="th", help="Google interface language (th or en)")
     ap.add_argument("--out", help="output CSV (default: data/raw/gmaps/gmaps_shops_<today>.csv)")
+    ap.add_argument("--refresh-reviews", action="store_true",
+                    help="only re-search districts whose shops mostly lack review counts (scraped before the fix); "
+                         "writes gmaps_shops_<date>_reviews.csv, which build.py merges over the older file")
     ap.add_argument("--resume-latest", action="store_true",
                     help="append to the newest gmaps_shops_*.csv instead of starting today's file")
     ap.add_argument("--workers", type=int, default=3,

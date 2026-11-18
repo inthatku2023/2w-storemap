@@ -75,6 +75,12 @@ Districts that hit Google's ~120-result cap are re-searched per ตำบล aut
 while ($true) { .\.venv\Scripts\python.exe scraper/scrape_gmaps.py --workers 3 --resume-latest; if ($LASTEXITCODE -eq 0) { break }; Start-Sleep 60 }
 ```
 
+**Filling in review counts for districts scraped before the review fix**
+
+`--refresh-reviews` re-searches only districts whose shops mostly lack a review count (it works this out from the
+CSVs, so finished districts drop out and you can stop and rerun). It writes its own `gmaps_shops_<date>_reviews.csv`;
+`build.py` merges it field by field over the older file. In cmd: `scraper\run_until_done.bat --refresh-reviews`.
+
 ### 2. Build the map
 
 ```bash
