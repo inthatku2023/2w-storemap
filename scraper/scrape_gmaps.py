@@ -544,10 +544,11 @@ class Scraper:
             self.on_blocked(who, f"{self.streak} searches in a row failed or came back blank: Google may be blocking, "
                                  f"or the network / PC went to sleep. Screenshots: scraper/debug/.")
 
-    async def run_query(self, page, dpage, kw, area, tam=None, who="") -> bool:
+    async def run_query(self, page, dpage, kw, area, tam=None, who=""):
+        """Returns (capped, new_places); new_places is None when the search was skipped or failed."""
         key = f"{area['code']}|{kw}|{tam or ''}"
         if key in self.done:
-            return False
+            return False, None
         q = query_text(kw, area, tam)
         for attempt in range(4):
             await self.wait_unblocked()
@@ -573,20 +574,20 @@ class Scraper:
                     break
                 self.failed(who, key, q, "blank result page")
                 await self.pause(3, 6)
-                return False
+                return False, None
             except Exception as e:
                 self.failed(who, key, q, f"{type(e).__name__}: {str(e).splitlines()[0][:100] if str(e) else ''}")
                 await self.pause(5, 10)
-                return False
+                return False, None
         else:
             self.failed(who, key, q, "still blocked")
-            return False
+            return False, None
         self.streak = 0
         self.write(rows, kw, area, tam)
         self.save_progress(key)
         print(f"    {who}{q}: {len(rows)} places, {len(fresh)} new{' (capped)' if capped else ''}  [total new {self.n_new}]")
         await self.pause()
-        return capped
+        return capped, len(fresh)
 
     async def worker(self, n: int, browser, queue: asyncio.Queue, kws, total: int):
         who = f"[w{n}] " if self.a.workers > 1 else ""
@@ -602,10 +603,19 @@ class Scraper:
                     return
                 print(f"{who}[{i}/{total}] {area['pro']} / {area['amp']}")
                 for kw in kws:
-                    capped = await self.run_query(page, dpage, kw, area, who=who)
+                    capped, _ = await self.run_query(page, dpage, kw, area, who=who)
                     if capped and self.a.split_capped:
+                        # Google widens a capped search beyond the district, so most ตำบล searches only repeat
+                        # known shops. Stop once `split_patience` in a row add ≤1 new shop each.
+                        dry = 0
                         for tam in area["subs"]:
-                            await self.run_query(page, dpage, kw, area, tam, who=who)
+                            _, new = await self.run_query(page, dpage, kw, area, tam, who=who)
+                            if new is None:
+                                continue
+                            dry = dry + 1 if new <= 1 else 0
+                            if self.a.split_patience and dry >= self.a.split_patience:
+                                print(f"    {who}{kw} {area['amp']}: last {dry} ตำบล searches found ≤1 new shop each, moving on")
+                                break
         finally:
             await ctx.close()
 
@@ -686,6 +696,8 @@ def main():
                     help="open place pages: none / only when the card lacks phone or category (default) / all")
     ap.add_argument("--no-split", dest="split_capped", action="store_false",
                     help="don't re-search capped districts per sub-district")
+    ap.add_argument("--split-patience", type=int, default=4,
+                    help="stop the per-ตำบล split after this many searches in a row add ≤1 new shop (0 = search every ตำบล)")
     ap.add_argument("--max-per-query", type=int, default=200)
     ap.add_argument("--delay-min", type=float, default=2.0)
     ap.add_argument("--delay-max", type=float, default=5.0)
