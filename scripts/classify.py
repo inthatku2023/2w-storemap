@@ -105,7 +105,7 @@ GENERIC = re.compile(r"ร้าน|ซ่อม|มอเตอร์ไซค�
                      r"บริการ|เซอร์วิส|service|motor ?cycle|motor|shop|repair|parts|tire|tyre|bike|ไบค์|"
                      r"ยนต์|การช่าง|ประดับยนต์|ปะ|เปลี่ยน|ถ่าย|น้ำมันเครื่อง|และ|\d+|\s", re.I)
 # More words that describe a shop rather than name it (misspellings, "mobile", "showroom", "used", brands)
-GENERIC2 = re.compile(r"มอเตอร์ไซต์|ไซต์|ไซด์|นอกสถานที่|โชว์รูม|มือสอง|ฮอนด้า|ยามาฮ่า|ซูซูกิ|คาวาซากิ|honda|yamaha|suzuki|kawasaki", re.I)
+GENERIC2 = re.compile(r"มอเตอร์ไซต์|มอเตอร์ไซ|มอไซ|รับ|ไซต์|ไซด์|นอกสถานที่|โชว์รูม|มือสอง|ฮอนด้า|ยามาฮ่า|ซูซูกิ|คาวาซากิ|honda|yamaha|suzuki|kawasaki", re.I)
 HAS_BRANCH = re.compile(r"สาขา|branch|\(.+\)", re.I)
 
 
