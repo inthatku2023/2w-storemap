@@ -75,6 +75,15 @@ Districts that hit Google's ~120-result cap are re-searched per ตำบล aut
 while ($true) { .\.venv\Scripts\python.exe scraper/scrape_gmaps.py --workers 3 --resume-latest; if ($LASTEXITCODE -eq 0) { break }; Start-Sleep 60 }
 ```
 
+**Opening hours (and review counts) for every shop on the map**
+
+`--fetch-details` opens the Google Maps page of each shop in `data/processed/shops.csv` that has no opening hours
+yet and reads the weekly hours, review count, phone and website. Run `scripts/build.py` first. It writes
+`gmaps_shops_<date>_details.csv` (resumable, stops on its own when every shop is done); `build.py` merges it, and
+the map shows the hours in each popup (e.g. `จ–ศ 08:00–18:00 · ส 08:00–12:00 · อา ปิด`) and in the Excel copy.
+In cmd: `scraper\run_until_done.bat --fetch-details`. It also fills the review counts, so you don't need
+`--refresh-reviews` as well.
+
 **Filling in review counts for districts scraped before the review fix**
 
 `--refresh-reviews` re-searches only districts whose shops mostly lack a review count (it works this out from the
