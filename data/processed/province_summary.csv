@@ -1,20 +1,20 @@
 ﻿province_code,province_th,province_en,region,shops_total,population,people_per_shop
-10,กรุงเทพมหานคร,Bangkok,Bangkok & Vicinity,4385,5455020,1244
+10,กรุงเทพมหานคร,Bangkok,Bangkok & Vicinity,4380,5455020,1245
 11,สมุทรปราการ,Samut Prakan,Bangkok & Vicinity,1138,1380826,1213
-12,นนทบุรี,Nonthaburi,Bangkok & Vicinity,971,1317919,1357
-13,ปทุมธานี,Pathum Thani,Bangkok & Vicinity,1015,1236471,1218
-14,พระนครศรีอยุธยา,Phra Nakhon Si Ayutthaya,Central,669,822720,1230
-15,อ่างทอง,Ang Thong,Central,146,268875,1842
-16,ลพบุรี,Lopburi,Central,332,725266,2185
-17,สิงห์บุรี,Sing Buri,Central,94,199803,2126
-18,ชัยนาท,Chainat,Central,168,313759,1868
-19,สระบุรี,Saraburi,Central,372,639165,1718
-20,ชลบุรี,Chonburi,Eastern,1792,1635525,913
+12,นนทบุรี,Nonthaburi,Bangkok & Vicinity,968,1317919,1361
+13,ปทุมธานี,Pathum Thani,Bangkok & Vicinity,1012,1236471,1222
+14,พระนครศรีอยุธยา,Phra Nakhon Si Ayutthaya,Central,668,822720,1232
+15,อ่างทอง,Ang Thong,Central,145,268875,1854
+16,ลพบุรี,Lopburi,Central,331,725266,2191
+17,สิงห์บุรี,Sing Buri,Central,93,199803,2148
+18,ชัยนาท,Chainat,Central,167,313759,1879
+19,สระบุรี,Saraburi,Central,371,639165,1723
+20,ชลบุรี,Chonburi,Eastern,1790,1635525,914
 21,ระยอง,Rayong,Eastern,900,782171,869
 22,จันทบุรี,Chanthaburi,Eastern,356,536388,1507
 23,ตราด,Trat,Eastern,102,226517,2221
 24,ฉะเชิงเทรา,Chachoengsao,Eastern,613,733131,1196
-25,ปราจีนบุรี,Prachin Buri,Eastern,374,500607,1339
+25,ปราจีนบุรี,Prachin Buri,Eastern,373,500607,1342
 26,นครนายก,Nakhon Nayok,Central,161,259770,1613
 27,สระแก้ว,Sa Kaeo,Eastern,282,562242,1994
 30,นครราชสีมา,Nakhon Ratchasima,Northeastern,1234,2620172,2123
@@ -24,41 +24,41 @@
 34,อุบลราชธานี,Ubon Ratchathani,Northeastern,674,1867942,2771
 35,ยโสธร,Yasothon,Northeastern,183,525325,2871
 36,ชัยภูมิ,Chaiyaphum,Northeastern,377,1106404,2935
-37,อำนาจเจริญ,Amnat Charoen,Northeastern,101,372183,3685
+37,อำนาจเจริญ,Amnat Charoen,Northeastern,100,372183,3722
 38,บึงกาฬ,Bueng Kan,Northeastern,177,418733,2366
 39,หนองบัวลำภู,Nong Bua Lamphu,Northeastern,200,504379,2522
 40,ขอนแก่น,Khon Kaen,Northeastern,840,1772381,2110
 41,อุดรธานี,Udon Thani,Northeastern,628,1552135,2472
-42,เลย,Loei,Northeastern,242,632187,2612
+42,เลย,Loei,Northeastern,241,632187,2623
 43,หนองคาย,Nong Khai,Northeastern,205,511706,2496
 44,มหาสารคาม,Maha Sarakham,Northeastern,414,929952,2246
 45,ร้อยเอ็ด,Roi Et,Northeastern,562,1275519,2270
 46,กาฬสินธุ์,Kalasin,Northeastern,370,962444,2601
 47,สกลนคร,Sakon Nakhon,Northeastern,458,1137772,2484
-48,นครพนม,Nakhon Phanom,Northeastern,275,710740,2585
-49,มุกดาหาร,Mukdahan,Northeastern,165,350510,2124
+48,นครพนม,Nakhon Phanom,Northeastern,273,710740,2603
+49,มุกดาหาร,Mukdahan,Northeastern,164,350510,2137
 50,เชียงใหม่,Chiang Mai,Northern,1301,1799019,1383
-51,ลำพูน,Lamphun,Northern,240,396753,1653
+51,ลำพูน,Lamphun,Northern,239,396753,1660
 52,ลำปาง,Lampang,Northern,334,704126,2108
 53,อุตรดิตถ์,Uttaradit,Northern,180,436283,2424
-54,แพร่,Phrae,Northern,150,421745,2812
-55,น่าน,Nan,Northern,177,470507,2658
+54,แพร่,Phrae,Northern,149,421745,2831
+55,น่าน,Nan,Northern,176,470507,2673
 56,พะเยา,Phayao,Northern,184,454764,2472
-57,เชียงราย,Chiang Rai,Northern,611,1297657,2124
+57,เชียงราย,Chiang Rai,Northern,610,1297657,2127
 58,แม่ฮ่องสอน,Mae Hong Son,Northern,91,288082,3166
-60,นครสวรรค์,Nakhon Sawan,Central,497,1014401,2041
+60,นครสวรรค์,Nakhon Sawan,Central,496,1014401,2045
 61,อุทัยธานี,Uthai Thani,Central,138,320445,2322
 62,กำแพงเพชร,Kamphaeng Phet,Central,272,700862,2577
 63,ตาก,Tak,Western,216,698597,3234
 64,สุโขทัย,Sukhothai,Central,212,573388,2705
 65,พิษณุโลก,Phitsanulok,Central,391,839116,2146
-66,พิจิตร,Phichit,Central,207,517308,2499
-67,เพชรบูรณ์,Phetchabun,Central,422,960718,2277
+66,พิจิตร,Phichit,Central,206,517308,2511
+67,เพชรบูรณ์,Phetchabun,Central,420,960718,2287
 70,ราชบุรี,Ratchaburi,Western,529,864037,1633
 71,กาญจนบุรี,Kanchanaburi,Western,463,896351,1936
 72,สุพรรณบุรี,Suphan Buri,Central,403,822211,2040
-73,นครปฐม,Nakhon Pathom,Bangkok & Vicinity,702,925758,1319
-74,สมุทรสาคร,Samut Sakhon,Bangkok & Vicinity,458,590867,1290
+73,นครปฐม,Nakhon Pathom,Bangkok & Vicinity,701,925758,1321
+74,สมุทรสาคร,Samut Sakhon,Bangkok & Vicinity,457,590867,1293
 75,สมุทรสงคราม,Samut Songkhram,Central,109,186784,1714
 76,เพชรบุรี,Phetchaburi,Western,276,484145,1754
 77,ประจวบคีรีขันธ์,Prachuap Khiri Khan,Western,321,551769,1719
@@ -71,8 +71,8 @@
 86,ชุมพร,Chumphon,Southern,338,508053,1503
 90,สงขลา,Songkhla,Southern,834,1431107,1716
 91,สตูล,Satun,Southern,131,324879,2480
-92,ตรัง,Trang,Southern,356,634959,1784
-93,พัทลุง,Phatthalung,Southern,196,519440,2650
-94,ปัตตานี,Pattani,Southern,258,740904,2872
-95,ยะลา,Yala,Southern,182,552974,3038
-96,นราธิวาส,Narathiwat,Southern,196,823996,4204
+92,ตรัง,Trang,Southern,355,634959,1789
+93,พัทลุง,Phatthalung,Southern,195,519440,2664
+94,ปัตตานี,Pattani,Southern,257,740904,2883
+95,ยะลา,Yala,Southern,181,552974,3055
+96,นราธิวาส,Narathiwat,Southern,194,823996,4247

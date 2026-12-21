@@ -343,6 +343,52 @@ button.srow:hover .snm { color: var(--accent); text-decoration: underline; }
 .stars { color: #e3a008; letter-spacing: 1px; font-size: 13px; }
 .pp-dl a { color: var(--accent); font-weight: 600; text-decoration: none; }
 .li .badge { font-family: var(--f-mono); }
+
+/* Google visibility ranking panel: opens beside the map when a radius pin is placed */
+:root { --rk-d: #27509b; --rk-p: #e3a008; --rk-c: #1baf7a; --rk-bad: #c62828; }
+.rankp { position: absolute; z-index: 1001; top: 12px; bottom: 12px; left: max(12px, env(safe-area-inset-left, 0px)); width: 340px;
+  display: flex; flex-direction: column; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; box-shadow: var(--shadow); overflow: hidden; }
+.rankp[hidden] { display: none; }
+.rankp.min { bottom: auto; }
+.rankp.min .rk-body { display: none; }
+.rk-head { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 8px; padding: 10px 12px; border-bottom: 1px solid var(--line); align-items: center; }
+.rk-head h3 { margin: 0; font-family: var(--f-display); font-size: 14px; line-height: 1.3; }
+.rk-head .sub { grid-column: 1; font-size: 11.5px; color: var(--muted); }
+.rk-toggle { grid-row: 1 / span 2; grid-column: 2; }
+.rk-body { overflow-y: auto; flex: 1; min-height: 0; overscroll-behavior: contain; }
+.rk-insight { margin: 10px 12px 8px; padding: 8px 10px; border-radius: 8px; background: color-mix(in srgb, var(--hi) 26%, var(--panel)); border-left: 3px solid var(--hi); font-size: 12.5px; line-height: 1.5; }
+.rk-key { display: flex; flex-wrap: wrap; gap: 4px 12px; padding: 0 12px 8px; font-size: 11px; color: var(--ink-2); }
+.rk-key span { display: inline-flex; align-items: center; gap: 5px; }
+.rk-key i { width: 12px; height: 6px; display: inline-block; border-radius: 2px; }
+.rk-tier { position: sticky; top: 0; z-index: 1; background: var(--chip); padding: 5px 12px; font-size: 11px; font-weight: 600; color: var(--ink-2); display: flex; justify-content: space-between; gap: 8px; border-bottom: 1px solid var(--line); }
+.rk-tier b { font-family: var(--f-mono); font-weight: 500; }
+.rk-row { display: grid; grid-template-columns: 26px minmax(0, 1fr) auto; gap: 1px 8px; padding: 7px 12px; border: 0; border-bottom: 1px solid var(--line); background: none; width: 100%; text-align: left; cursor: pointer; font: inherit; color: inherit; align-items: center; }
+.rk-row:hover, .rk-row:focus-visible { background: var(--chip); }
+.rk-n { font-family: var(--f-mono); font-weight: 600; font-size: 12px; color: var(--muted); grid-row: 1 / span 3; align-self: start; padding-top: 1px; }
+.rk-row.top .rk-n { color: var(--accent); }
+.rk-name { font-weight: 600; font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rk-rate { font-family: var(--f-mono); font-size: 11.5px; white-space: nowrap; color: var(--ink-2); }
+.rk-meta { grid-column: 2 / -1; font-size: 11.5px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rk-bar { grid-column: 2 / -1; display: flex; height: 5px; border-radius: 3px; background: var(--chip); overflow: hidden; margin-top: 3px; }
+.rk-bar i { display: block; height: 100%; }
+.rk-norev { font-size: 10.5px; font-weight: 600; color: var(--rk-bad); background: color-mix(in srgb, var(--rk-bad) 12%, var(--panel)); padding: 1px 6px; border-radius: 4px; white-space: nowrap; }
+.rk-row.deep { opacity: .6; }
+.rk-more { padding: 8px 12px; font-size: 11.5px; color: var(--muted); }
+.rk-foot { padding: 10px 12px 12px; font-size: 11.5px; color: var(--muted); line-height: 1.5; border-top: 1px solid var(--line); }
+.rk-foot a { color: var(--accent); }
+.mapwrap.ranked .leaflet-top.leaflet-left, .mapwrap.ranked .legend { left: 364px; }
+.rkpin { position: relative; display: grid; place-items: center; min-width: 30px; height: 22px; padding: 0 5px; border-radius: 6px; background: #0e1a33; color: #fff;
+  font: 700 11.5px/1 var(--f-mono); box-shadow: 0 0 0 2px #fff, 0 2px 6px rgba(0,0,0,.45); cursor: pointer; translate: 0 -14px; }
+.rkpin::after { content: ""; position: absolute; left: 50%; bottom: -6px; translate: -50% 0; border: 6px solid transparent; border-bottom: 0; border-top-color: #0e1a33; }
+.rkpin.top { background: var(--hi); color: var(--hi-ink); min-width: 36px; height: 26px; font-size: 13px; translate: 0 -16px; }
+.rkpin.top::after { border-top-color: var(--hi); }
+@media (max-width: 1100px) {
+  .rankp { top: auto; left: 8px; right: 8px; bottom: 8px; width: auto; max-height: 50%; }
+  .mapwrap.ranked .leaflet-top.leaflet-left { left: 0; }
+  .mapwrap.ranked .legend { display: none; }
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --rk-d: #6f9be8; --rk-bad: #ff8a80; } }
+:root[data-theme="dark"] { --rk-d: #6f9be8; --rk-bad: #ff8a80; }
 [hidden] { display: none !important; }
 @media (prefers-reduced-motion: reduce) {
   * { transition: none !important; animation: none !important; }
@@ -524,6 +570,14 @@ button.srow:hover .snm { color: var(--accent); text-decoration: underline; }
     <button class="btn mapreset" id="map-reset" type="button" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7"></path><path d="M3 4v5h5"></path></svg><span id="map-reset-label">Reset filters</span></button>
     </div>
     <div class="legend" id="legend"></div>
+    <section class="rankp" id="rankp" hidden aria-labelledby="rk-title">
+      <div class="rk-head">
+        <h3 id="rk-title" data-i18n="rkTitle">Which shops customers see first on Google Maps</h3>
+        <span class="sub" id="rk-sub"></span>
+        <button class="btn rk-toggle" id="rk-toggle" type="button" aria-expanded="true" aria-controls="rk-body"></button>
+      </div>
+      <div class="rk-body" id="rk-body"></div>
+    </section>
   </main>
 </div>
 <div class="tip" id="tip" hidden></div>
@@ -545,7 +599,22 @@ const T = {
     nearbyTitle: "Find nearby shops", placePin: "Place pin on map", clearPin: "Clear pin", radius: "Radius",
     nearbyIdle: "Choose a radius and place a pin on the map.", nearbyPicking: "Click the map to place the pin.",
     nearbyActive: (lat, lon) => `Pin: ${lat}, ${lon}. Place another pin to move it.`,
-    nearbyExplain: "Ranking combines rating and straight-line distance equally. Unrated shops come last. Approximate locations are excluded. This is not Google Maps ranking.",
+    nearbyExplain: "Shops are ranked the way Google Maps weighs local results: distance from the pin, reviews and rating, and a complete profile. Approximate locations are excluded. This is a simulation, not Google's actual order.",
+    rkTitle: "Which shops customers see first on Google Maps",
+    rkSub: (km, n) => `Simulated search near the pin · ${km} km · ${n} shops`,
+    rkMin: "Minimise", rkMax: "Show ranking",
+    rkKey: ["Distance", "Reviews & rating", "Profile (phone, hours, website)"],
+    rkTiers: [["Top 3 · shown in the Google Search map pack", 1, 3], ["4–10 · first screens of Google Maps", 4, 10], ["11–20 · customer has to scroll", 11, 20], ["21+ · most customers never scroll this far", 21, Infinity]],
+    rkNoRev: "No reviews", rkNoPhone: "no phone",
+    rkMore: n => `+ ${n} more shops further down`,
+    rkEmpty: "No shops with an exact location in this radius. Try a larger radius.",
+    rkAllRev: (n) => `All ${n} shops here have Google reviews. Shops with few reviews or a low rating still drop down the list.`,
+    rkInsight: (noRev, n, pct, top10, best, closer) => `<b>${noRev} of ${n} shops (${pct}%) have no Google reviews.</b> `
+      + (top10 ? `Only ${top10} of them make the top 10` : `None of them make the top 10`) + `; the best one is ranked <b>#${best}</b>.`
+      + (closer ? ` <b>${closer}</b> of them are closer to the pin than a top-3 shop but still rank lower.` : "")
+      + ` Without reviews, a nearby shop is pushed below shops that are further away.`,
+    rkScore: (d, p, c) => `Score ${d + p + c}/100 = distance ${d} + reviews & rating ${p} + profile ${c}`,
+    rkFoot: `<b>How the score works (simulation).</b> Google says local results depend on three things: <b>relevance</b> (how well the shop matches the search), <b>distance</b> and <b>prominence</b> (review count, rating and how complete the profile is). Here every shop is treated as equally relevant, and the score is distance from the pin 40% + review count and rating 50% + profile completeness 10%. Google's real order also depends on the exact search words, where the searcher is, and factors Google does not publish. Source: <a href="https://support.google.com/business/answer/7091" target="_blank" rel="noopener">Google Business Profile Help: Tips to improve your local ranking</a>.`,
     distance: "Straight-line distance", noRating: "No rating",
     title: "Thailand Motorcycle Shop Map", subtitle: "2W aftermarket landscape from Google Maps, for the Michelin team",
     searchPh: "Search shop, address, district or sub-district", category: "Shop category", all: "All",
@@ -597,7 +666,22 @@ const T = {
     nearbyTitle: "ค้นหาร้านใกล้หมุด", placePin: "ปักหมุดบนแผนที่", clearPin: "ลบหมุด", radius: "รัศมี",
     nearbyIdle: "เลือกรัศมีแล้วปักหมุดบนแผนที่", nearbyPicking: "คลิกบนแผนที่เพื่อปักหมุด",
     nearbyActive: (lat, lon) => `หมุด: ${lat}, ${lon} กดปักหมุดอีกครั้งเพื่อย้ายตำแหน่ง`,
-    nearbyExplain: "จัดอันดับจากคะแนนและระยะทางเส้นตรงอย่างละ 50% ร้านไม่มีคะแนนอยู่ท้ายรายการ ไม่รวมพิกัดโดยประมาณ และไม่ใช่ลำดับของ Google Maps",
+    nearbyExplain: "จัดอันดับแบบเดียวกับที่ Google Maps ให้น้ำหนักผลค้นหาในพื้นที่: ระยะทางจากหมุด จำนวนรีวิวและคะแนน และความครบของข้อมูลร้าน ไม่รวมพิกัดโดยประมาณ เป็นการจำลอง ไม่ใช่ลำดับจริงของ Google",
+    rkTitle: "ลูกค้าจะเห็นร้านไหนก่อนบน Google Maps",
+    rkSub: (km, n) => `จำลองการค้นหาใกล้หมุด · รัศมี ${km} km · ${n} ร้าน`,
+    rkMin: "ย่อ", rkMax: "ดูอันดับ",
+    rkKey: ["ระยะทาง", "รีวิวและคะแนน", "ข้อมูลร้าน (เบอร์ เวลาเปิด เว็บ)"],
+    rkTiers: [["Top 3 · ขึ้นในกล่องแผนที่ของ Google Search", 1, 3], ["อันดับ 4–10 · หน้าจอแรกๆ ของ Google Maps", 4, 10], ["อันดับ 11–20 · ลูกค้าต้องเลื่อนลงหา", 11, 20], ["อันดับ 21 ขึ้นไป · ลูกค้าส่วนใหญ่เลื่อนไม่ถึง", 21, Infinity]],
+    rkNoRev: "ไม่มีรีวิว", rkNoPhone: "ไม่มีเบอร์โทร",
+    rkMore: n => `+ อีก ${n} ร้านที่อยู่ลึกลงไป`,
+    rkEmpty: "ไม่มีร้านที่มีพิกัดจริงในรัศมีนี้ ลองเพิ่มรัศมี",
+    rkAllRev: (n) => `ทั้ง ${n} ร้านในรัศมีนี้มีรีวิวบน Google แล้ว ร้านที่รีวิวน้อยหรือคะแนนต่ำยังถูกดันลงไปด้านล่าง`,
+    rkInsight: (noRev, n, pct, top10, best, closer) => `<b>${noRev} จาก ${n} ร้าน (${pct}%) ยังไม่มีรีวิวบน Google</b> `
+      + (top10 ? `ติด 10 อันดับแรกแค่ ${top10} ร้าน` : `ไม่มีร้านไหนติด 10 อันดับแรกเลย`) + ` อันดับดีที่สุดของกลุ่มนี้คือ <b>#${best}</b>`
+      + (closer ? ` และมี <b>${closer} ร้าน</b>ที่อยู่ใกล้หมุดกว่าร้านใน Top 3 แต่ยังตกอันดับ` : "")
+      + ` ร้านที่ไม่มีรีวิวจะถูกร้านที่อยู่ไกลกว่าแซงขึ้นไป`,
+    rkScore: (d, p, c) => `คะแนน ${d + p + c}/100 = ระยะทาง ${d} + รีวิวและคะแนน ${p} + ข้อมูลร้าน ${c}`,
+    rkFoot: `<b>วิธีคิดคะแนน (จำลอง)</b> Google ระบุว่าผลค้นหาในพื้นที่ขึ้นกับ 3 ปัจจัย: <b>ความเกี่ยวข้อง</b> (ร้านตรงกับคำค้นแค่ไหน) <b>ระยะทาง</b> และ<b>ความโดดเด่น</b> (จำนวนรีวิว คะแนน และความครบของข้อมูลร้าน) ในหน้านี้ถือว่าทุกร้านเกี่ยวข้องกับคำค้นเท่ากัน และให้คะแนนจากระยะทางจากหมุด 40% + จำนวนรีวิวและคะแนน 50% + ความครบของข้อมูลร้าน 10% ลำดับจริงของ Google ยังขึ้นกับคำค้น ตำแหน่งของคนค้นหา และปัจจัยอื่นที่ Google ไม่เปิดเผย ที่มา: <a href="https://support.google.com/business/answer/7091?hl=th" target="_blank" rel="noopener">Google Business Profile Help: เคล็ดลับในการปรับปรุงอันดับในพื้นที่</a>`,
     distance: "ระยะทางเส้นตรง", noRating: "ไม่มีคะแนน",
     title: "แผนที่ร้านมอเตอร์ไซค์ประเทศไทย", subtitle: "ภาพรวมร้าน 2W จาก Google Maps สำหรับทีม Michelin",
     searchPh: "ค้นหาร้าน ที่อยู่ อำเภอ หรือตำบล", category: "ประเภทร้าน", all: "ทั้งหมด",
@@ -944,8 +1028,10 @@ map.on("click", e => {
   radiusCircle = L.circle(radiusCenter, { radius: radiusKm * 1000, color: "#27509b", weight: 2, fillOpacity: 0.08, interactive: false }).addTo(map);
   view.metric = "count";
   view.gap = false;
+  rankMin = false;
   map.closePopup();
   update();
+  fitRadius();
 });
 
 /* Base maps without API keys.
@@ -1140,11 +1226,79 @@ const SORTS = {
 };
 function sortRows(rows) {
   if (!radiusCenter) return rows.slice().sort(SORTS[view.sort] || SORTS.rev);
-  const rated = s => Number.isFinite(s.rating) && s.rating > 0 && s.rating <= 5;
-  const score = s => 0.5 * (s.rating / 5) + 0.5 * (1 - s.distance / radiusKm);
-  return rows.slice().sort((a, b) => Number(rated(b)) - Number(rated(a))
-    || (rated(a) ? score(b) - score(a) : 0)
-    || a.distance - b.distance || b.rev - a.rev || a.name.localeCompare(b.name, "th"));
+  rows.forEach(s => { s.vis = visParts(s); });
+  return rows.slice().sort((a, b) => b.vis.t - a.vis.t || a.distance - b.distance || b.rev - a.rev || a.name.localeCompare(b.name, "th"));
+}
+/* Simulated Google local-search score for the radius pin. Google names relevance, distance and prominence
+   (review count, rating, profile completeness) as the factors; relevance is treated as equal for all shops.
+   Weights: distance 40, reviews & rating 50 (count 30 on a log scale saturating at 200, smoothed rating 20), profile 10. */
+function visParts(s) {
+  const near = Math.max(0, 1 - s.distance / radiusKm);
+  const rated = Number.isFinite(s.rating) && s.rating > 0 && s.rating <= 5;
+  const vol = Math.min(1, Math.log10((s.rev || 0) + 1) / Math.log10(201));
+  const smooth = rated ? (s.rating * (s.rev || 0) + 4 * 5) / ((s.rev || 0) + 5) : 0;  // few reviews pull toward 4.0
+  const qual = rated ? Math.min(1, Math.max(0, (smooth - 3) / 2)) : 0;
+  const prof = (hasTel(s.phone) ? 0.5 : 0) + (s.hours ? 0.3 : 0) + (s.web ? 0.2 : 0);
+  const d = Math.round(40 * near), p = Math.round(30 * vol + 20 * qual), c = Math.round(10 * prof);
+  return { d, p, c, t: 40 * near + 30 * vol + 20 * qual + 10 * prof };
+}
+const RANK_MAX = 100;
+map.createPane("rankPane").style.zIndex = 650;  // above shop pins and clusters, below popups
+let rankLayer = L.layerGroup().addTo(map), rankMin = false;
+const noReviews = s => !(s.rev > 0) && !(s.rating > 0);
+function renderRank(rows) {
+  const on = !!radiusCenter;
+  $("rankp").hidden = !on;
+  document.querySelector(".mapwrap").classList.toggle("ranked", on);
+  rankLayer.clearLayers();
+  if (!on) return;
+  const ranked = sortRows(rows), n = ranked.length;
+  $("rankp").classList.toggle("min", rankMin);
+  $("rk-toggle").textContent = rankMin ? t("rkMax") : t("rkMin");
+  $("rk-toggle").setAttribute("aria-expanded", !rankMin);
+  $("rk-sub").textContent = t("rkSub")(radiusKm, fmt(n));
+  let insight;
+  if (!n) insight = esc(t("rkEmpty"));
+  else {
+    const nr = ranked.map((s, i) => noReviews(s) ? i + 1 : 0).filter(Boolean);
+    if (!nr.length) insight = esc(t("rkAllRev")(fmt(n)));
+    else {
+      const top3far = Math.max(...ranked.slice(0, 3).map(s => s.distance));
+      const closer = ranked.slice(3).filter(s => noReviews(s) && s.distance < top3far).length;
+      insight = t("rkInsight")(fmt(nr.length), fmt(n), Math.round(nr.length / n * 100), nr.filter(r => r <= 10).length, nr[0], closer);
+    }
+  }
+  const key = t("rkKey");
+  let html = `<div class="rk-insight">${insight}</div>
+    <div class="rk-key"><span><i style="background:var(--rk-d)"></i>${esc(key[0])}</span><span><i style="background:var(--rk-p)"></i>${esc(key[1])}</span><span><i style="background:var(--rk-c)"></i>${esc(key[2])}</span></div>`;
+  t("rkTiers").forEach(([label, a, b]) => {
+    const part = ranked.slice(a - 1, Math.min(b, RANK_MAX));
+    if (!part.length) return;
+    html += `<div class="rk-tier"><span>${esc(label)}</span><b>${fmt(Math.min(b, n) - a + 1)}</b></div>`;
+    html += part.map((s, j) => {
+      const r = a + j, v = s.vis;
+      return `<button class="rk-row${r <= 3 ? " top" : ""}${r > 20 ? " deep" : ""}" type="button" data-i="${s.i}" title="${esc(t("rkScore")(v.d, v.p, v.c))}">
+        <span class="rk-n">${r}</span><span class="rk-name">${esc(s.name)}</span>
+        ${noReviews(s) ? `<span class="rk-norev">${esc(t("rkNoRev"))}</span>` : `<span class="rk-rate">★ ${s.rating ? s.rating.toFixed(1) : "–"} · ${fmt(s.rev)}</span>`}
+        <span class="rk-meta">${s.distance.toFixed(2)} km · ${esc(s.dist || pName(s.pc))}${hasTel(s.phone) ? "" : " · " + esc(t("rkNoPhone"))}</span>
+        <span class="rk-bar"><i style="width:${v.d}%;background:var(--rk-d)"></i><i style="width:${v.p}%;background:var(--rk-p)"></i><i style="width:${v.c}%;background:var(--rk-c)"></i></span>
+      </button>`;
+    }).join("");
+  });
+  if (n > RANK_MAX) html += `<div class="rk-more">${esc(t("rkMore")(fmt(n - RANK_MAX)))}</div>`;
+  html += `<div class="rk-foot">${t("rkFoot")}</div>`;
+  $("rk-body").innerHTML = html;
+  // numbered pins for the top 10, drawn above the shop pins and clusters
+  ranked.slice(0, 10).forEach((s, i) => {
+    L.marker([s.lat, s.lon], { icon: L.divIcon({ className: "", iconSize: [28, 28], html: `<span class="rkpin${i < 3 ? " top" : ""}">#${i + 1}</span>` }), pane: "rankPane", zIndexOffset: 100 - i, title: s.name, keyboard: false })
+      .on("click", () => L.popup({ maxWidth: 320, offset: [0, -6] }).setLatLng([s.lat, s.lon]).setContent(shopPopup(s)).openOn(map))
+      .addTo(rankLayer);
+  });
+}
+function fitRadius() {
+  if (!radiusCircle) return;
+  const wide = !window.matchMedia("(max-width: 1100px)").matches, h = map.getSize().y;
+  map.fitBounds(radiusCircle.getBounds(), wide ? { paddingTopLeft: [376, 24], paddingBottomRight: [24, 24] } : { paddingTopLeft: [16, 16], paddingBottomRight: [16, Math.round(h * 0.5) + 16] });
 }
 function renderList(rows) {
   const sorted = sortRows(rows);
@@ -1201,7 +1355,7 @@ function syncControls() {
 function update(refit) {
   computeCounts();
   const rows = filtered();
-  renderRegions(); renderProvDropdown(); renderCharts(rows); renderPotential(); renderGaps(); renderList(rows);
+  renderRegions(); renderProvDropdown(); renderCharts(rows); renderPotential(); renderGaps(); renderList(rows); renderRank(rows);
   syncControls();
   styleAll(); renderLegend(); drawPins();
   if (refit) fitScope();
@@ -1244,6 +1398,7 @@ $("radius").addEventListener("change", e => {
   radiusKm = Number(e.target.value);
   if (radiusCircle) radiusCircle.setRadius(radiusKm * 1000);
   update();
+  fitRadius();
 });
 const resetFilters = () => { st = DEFAULT(); clearPin(); $("q").value = ""; map.closePopup(); update(true); };
 $("reset").addEventListener("click", resetFilters);
@@ -1277,11 +1432,19 @@ $("list").addEventListener("click", e => {
   if (pinLayer.zoomToShowLayer) pinLayer.zoomToShowLayer(m, () => m.openPopup());
   else { map.setView(m.getLatLng(), Math.max(map.getZoom(), 14)); m.openPopup(); }
 });
+$("rk-toggle").addEventListener("click", () => { rankMin = !rankMin; renderRank(filtered()); });
+$("rk-body").addEventListener("click", e => {
+  const b = e.target.closest("[data-i]"); if (!b) return;
+  const s = S[+b.dataset.i];
+  if (window.matchMedia("(max-width: 1100px)").matches) { rankMin = true; renderRank(filtered()); }
+  map.setView([s.lat, s.lon], Math.max(map.getZoom(), 15));
+  L.popup({ maxWidth: 320, offset: [0, -6] }).setLatLng([s.lat, s.lon]).setContent(shopPopup(s)).openOn(map);
+});
 $("copy").addEventListener("click", () => {
   const rows = sortRows(filtered());
-  const head = ["Shop name", "Google category", "Rating", "Reviews", "Phone", "Region", "Province", "District", "Sub-district", "Address", "Lat", "Lon", "Location", "Google Maps", "Website", "Straight-line distance (km)", "Opening hours"];
+  const head = ["Shop name", "Google category", "Rating", "Reviews", "Phone", "Region", "Province", "District", "Sub-district", "Address", "Lat", "Lon", "Location", "Google Maps", "Website", "Straight-line distance (km)", "Opening hours", "Simulated Google rank", "Visibility score (/100)"];
   const clean = v => String(v ?? "").replace(/[\t\r\n]+/g, " ");
-  const tsv = [head.join("\t"), ...rows.map(s => [s.name, s.gcat, s.rating ?? "", s.rev, s.phone, REG[s.r].en, PROV[s.pc].en + " / " + PROV[s.pc].th, s.dist, s.tam, s.addr, s.lat, s.lon, ["Exact GPS", "Approx. (sub-district)", "Approx. (district)", "Approx. (province)"][s.prec], gmapsUrl(s), s.web, radiusCenter ? s.distance.toFixed(2) : "", s.hours].map(clean).join("\t"))].join("\n");
+  const tsv = [head.join("\t"), ...rows.map((s, i) => [s.name, s.gcat, s.rating ?? "", s.rev, s.phone, REG[s.r].en, PROV[s.pc].en + " / " + PROV[s.pc].th, s.dist, s.tam, s.addr, s.lat, s.lon, ["Exact GPS", "Approx. (sub-district)", "Approx. (district)", "Approx. (province)"][s.prec], gmapsUrl(s), s.web, radiusCenter ? s.distance.toFixed(2) : "", s.hours, radiusCenter ? i + 1 : "", radiusCenter ? Math.round(s.vis.t) : ""].map(clean).join("\t"))].join("\n");
   const fallback = () => { $("copy-msg").textContent = t("copyFail"); const box = $("copybox"); box.hidden = false; box.value = tsv; box.focus(); box.select(); };
   try { navigator.clipboard.writeText(tsv).then(() => { $("copy-msg").textContent = t("copied")(fmt(rows.length)); }, fallback); } catch (e) { fallback(); }
 });

@@ -71,7 +71,7 @@ DEALER_CAT = re.compile(r"ตัวแทนจำหน่าย|ผู้จ�
 CAT_USED = re.compile(r"รถจักรยานยนต์มือสอง|used motorcycle|ร้านจำหน่ายรถจักรยานยนต์|motorcycle shop$", re.I)
 CAT_BRAND_DEALER = re.compile(r"ตัวแทนจำหน่ายรถ(ฮอนด้า|ยามาฮ่า|ซูซุกิ|ซูซูกิ|คาวาซากิ|บีเอ็มดับเบิลยู|เวสป้า)|"
                               r"(honda|yamaha|suzuki|kawasaki|bmw|vespa) dealer", re.I)
-CAR_DEALER_NAME = re.compile(r"ออโตโมบิล|automobile|รถยนต์|\bcars?\b|auto ?(mall|sales)", re.I)
+CAR_DEALER_NAME = re.compile(r"ออโตโมบิล|automobile|รถยนต์|คาร์ส|\bcars?\b|auto ?(mall|sales)", re.I)
 RENTAL = re.compile(r"เช่า|rental", re.I)
 CAT_SHOWROOM = re.compile(r"ตัวแทนจำหน่ายรถจักรยานยนต์|ตัวแทนจำหน่ายรถสกู๊?ตเตอร์|ผู้จำหน่ายรถจักรยานยนต์|"
                           r"motorcycle dealer|motor scooter dealer|scooter dealer|"
