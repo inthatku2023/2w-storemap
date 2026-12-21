@@ -136,6 +136,27 @@ def load_overrides(path: Path) -> dict[str, str]:
                 if r.get("place_key", "").strip() and r.get("category", "").strip().lower() in CATEGORIES + ["excluded"]}
 
 
+def exclusion_reason(row: dict, overrides: dict[str, str]) -> str:
+    """Keep the existing motorcycle relevance rules without assigning shop types."""
+    override = overrides.get(row["place_key"])
+    if override:
+        return "manual override" if override == "excluded" else ""
+    name, gcat = row["name"] or "", row.get("gmaps_category", "") or ""
+    if RENTAL.search(gcat) and not NAME_REPAIR.search(name):
+        return f"rental: {gcat}"
+    if CAT_BRAND_DEALER.search(gcat) and CAR_DEALER_NAME.search(name) and not NAME_2W.search(name):
+        return f"car dealer: {gcat}"
+    if (CAT_SHOWROOM.search(gcat) or CAT_BRAND_DEALER.search(gcat) or CAT_USED.search(gcat)
+            or (DEALER_CAT.search(gcat) and MOTO_BRAND.search(name) and not CAR_DEALER_NAME.search(name))
+            or NAME_2W.search(name) or MOTO_BRAND.search(name)):
+        return ""
+    if not TWO_WHEEL.search(f"{name} {gcat}") and not CAT_PARTS.search(gcat):
+        return "not motorcycle-related"
+    if NOT_2W.search(gcat) and not TWO_WHEEL.search(gcat):
+        return f"Google category: {gcat}"
+    return ""
+
+
 def classify(rows: list[dict], config_dir: Path) -> dict:
     """Adds category, category_reason, showroom_brand, is_chain, chain_name to
     each row (in place) and returns a summary of detected chains."""

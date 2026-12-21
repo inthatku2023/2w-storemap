@@ -36,6 +36,7 @@
   --c-retail: #e34948;
   --c-parts: #eda100;
   --c-showroom: #2a78d6;
+  --c-shop: #27509b;
   --b-other: #7a8496;
   /* store density ramp: low-chroma slate so saturated brand pins stay readable on top */
   --s0: #fbfcfe; --s1: #e6ebf3; --s2: #cbd5e4; --s3: #a9b8cf; --s4: #8597b4; --s5: #627697; --s6: #40557a;
@@ -76,6 +77,8 @@ html, body { height: 100%; }
 body { background: var(--bg); color: var(--ink); font-family: var(--f-body); font-size: 14px; line-height: 1.45; }
 * { box-sizing: border-box; }
 button, input { font: inherit; color: inherit; }
+select { font: inherit; color: inherit; }
+#radius { width: 100%; padding: 6px 8px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
 .app { height: 100%; display: grid; grid-template-columns: minmax(330px, 384px) 1fr; grid-template-rows: auto 1fr; }
@@ -377,8 +380,20 @@ button.srow:hover .snm { color: var(--accent); text-decoration: underline; }
     </section>
 
     <section class="sec">
-      <h2><span data-i18n="category">Shop category</span><span class="aside"><button class="linkbtn" id="cat-all" type="button" data-i18n="all">All</button></span></h2>
-      <div class="brands" id="cats"></div>
+      <h2 data-i18n="nearbyTitle">Find nearby shops</h2>
+      <div class="row-between">
+        <button class="btn primary" id="place-pin" type="button" aria-pressed="false" data-i18n="placePin">Place pin on map</button>
+        <button class="linkbtn" id="clear-pin" type="button" data-i18n="clearPin" disabled>Clear pin</button>
+      </div>
+      <label class="field" for="radius">
+        <span class="label" data-i18n="radius">Radius</span>
+        <select id="radius">
+          <option value="1">1 km</option><option value="3">3 km</option><option value="5" selected>5 km</option>
+          <option value="10">10 km</option><option value="20">20 km</option><option value="50">50 km</option>
+        </select>
+      </label>
+      <p class="note" id="nearby-status" aria-live="polite"></p>
+      <p class="note" data-i18n="nearbyExplain">Ranking combines rating and straight-line distance equally. Unrated shops come last. Approximate locations are excluded. This is not Google Maps ranking.</p>
     </section>
 
     <section class="sec">
@@ -390,10 +405,6 @@ button.srow:hover .snm { color: var(--accent); text-decoration: underline; }
           <button type="button" data-v="50" aria-pressed="false">50+</button>
           <button type="button" data-v="200" aria-pressed="false">200+</button>
         </div>
-      </div>
-      <div class="field" id="brand-field">
-        <span class="label" data-i18n="sBrand">Showroom brand</span>
-        <div class="chips" id="sbrands"></div>
       </div>
       <div class="field">
         <span class="label" data-i18n="region">Region</span>
@@ -436,13 +447,13 @@ button.srow:hover .snm { color: var(--accent); text-decoration: underline; }
       <div class="stack" id="by-prov"></div>
     </section>
 
-    <section class="sec">
+    <section class="sec" id="potential-section">
       <h2><span data-i18n="potTitle">Fewest shops for the population</span></h2>
       <p class="note" id="pot-note"></p>
       <div class="pot" id="pot"></div>
     </section>
 
-    <section class="sec">
+    <section class="sec" id="gaps-section">
       <h2><span data-i18n="gapsTitle">Coverage gaps</span><span class="aside label" id="gap-count"></span></h2>
       <p class="note" id="gap-note"></p>
       <div class="gaplist" id="gaps"></div>
@@ -466,7 +477,6 @@ button.srow:hover .snm { color: var(--accent); text-decoration: underline; }
     <section class="sec">
       <h2 data-i18n="about">About the data</h2>
       <p class="note" id="about-note"></p>
-      <p class="note" id="cat-note"></p>
       <p class="note" id="src-note"></p>
       <div style="overflow-x:auto"><table class="qual" id="qual"></table></div>
     </section>
@@ -527,15 +537,16 @@ const SUB_INLINE = /*__SUB__*/null;
 /* ------------------------------------------------------------------ strings */
 const LVL_NAME = { en: { p: "province", d: "district", t: "sub-district" }, th: { p: "จังหวัด", d: "อำเภอ", t: "ตำบล" } };
 const CAT_NAME = {
-  en: { traditional: "Traditional", retail: "Retail (chain)", parts: "Parts store", showroom: "Showroom" },
-  th: { traditional: "ร้านทั่วไป (Traditional)", retail: "ร้านเครือข่าย (Retail)", parts: "ร้านอะไหล่", showroom: "โชว์รูม" },
-};
-const CAT_SUB = {
-  en: { traditional: "Independent repair, tyre & service shops", retail: "Same shop name in several districts", parts: "Spare parts & accessories", showroom: "New & used bike dealers" },
-  th: { traditional: "ร้านซ่อม ร้านยาง อิสระ", retail: "ชื่อร้านเดียวกันหลายอำเภอ / เชน", parts: "อะไหล่และของแต่ง", showroom: "ตัวแทนจำหน่ายรถใหม่และมือสอง" },
+  en: { shop: "Shops" },
+  th: { shop: "ร้าน" },
 };
 const T = {
   en: {
+    nearbyTitle: "Find nearby shops", placePin: "Place pin on map", clearPin: "Clear pin", radius: "Radius",
+    nearbyIdle: "Choose a radius and place a pin on the map.", nearbyPicking: "Click the map to place the pin.",
+    nearbyActive: (lat, lon) => `Pin: ${lat}, ${lon}. Place another pin to move it.`,
+    nearbyExplain: "Ranking combines rating and straight-line distance equally. Unrated shops come last. Approximate locations are excluded. This is not Google Maps ranking.",
+    distance: "Straight-line distance", noRating: "No rating",
     title: "Thailand Motorcycle Shop Map", subtitle: "2W aftermarket landscape from Google Maps, for the Michelin team",
     searchPh: "Search shop, address, district or sub-district", category: "Shop category", all: "All",
     minRev: "Google reviews", revAll: "All", sBrand: "Showroom brand", hasPhone: "Only shops with a phone number",
@@ -580,9 +591,14 @@ const T = {
     gapNone: "Every district in scope has at least one shop in the current filters.",
     aboutNote: d => `Shops were collected from Google Maps searches (repair, parts, showroom and tyre keywords) in every district${d.asOf ? `, ${d.asOf}` : ""}. ${fmt(d.dropped.read)} places were found; ${fmt(d.dropped.excluded)} were not motorcycle-related, ${fmt(d.dropped.closed)} were permanently closed and ${fmt(d.dropped.outside)} were outside Thailand, so they are not shown. Ratings, review counts and phone numbers are as shown on Google Maps when collected.`,
     catNote: "<b>Categories</b> are set by rules on the Google category and shop name, in this order: <b>Showroom</b> (new or used motorcycle dealer category, or a name with โชว์รูม/ตัวแทนจำหน่าย and a brand) → <b>Parts store</b> (parts/accessories category or name, not a repair shop) → <b>Retail</b> (a chain: the same name in 3+ districts with a branch word, or 6+ districts, or listed in chains.csv) → <b>Traditional</b> (all other motorcycle shops). A shop whose name says มอเตอร์ไซค์/มอไซค์/จักรยานยนต์ is kept even when Google files it as a car shop. Each shop's rule is in the Excel file (category_reason).",
-    qHead: ["Category", "Shops", "Exact GPS", "Approx.", "Phone", "Reviews"],
+    qHead: ["Scope", "Shops", "Exact GPS", "Approx.", "Phone", "Reviews"],
   },
   th: {
+    nearbyTitle: "ค้นหาร้านใกล้หมุด", placePin: "ปักหมุดบนแผนที่", clearPin: "ลบหมุด", radius: "รัศมี",
+    nearbyIdle: "เลือกรัศมีแล้วปักหมุดบนแผนที่", nearbyPicking: "คลิกบนแผนที่เพื่อปักหมุด",
+    nearbyActive: (lat, lon) => `หมุด: ${lat}, ${lon} กดปักหมุดอีกครั้งเพื่อย้ายตำแหน่ง`,
+    nearbyExplain: "จัดอันดับจากคะแนนและระยะทางเส้นตรงอย่างละ 50% ร้านไม่มีคะแนนอยู่ท้ายรายการ ไม่รวมพิกัดโดยประมาณ และไม่ใช่ลำดับของ Google Maps",
+    distance: "ระยะทางเส้นตรง", noRating: "ไม่มีคะแนน",
     title: "แผนที่ร้านมอเตอร์ไซค์ประเทศไทย", subtitle: "ภาพรวมร้าน 2W จาก Google Maps สำหรับทีม Michelin",
     searchPh: "ค้นหาร้าน ที่อยู่ อำเภอ หรือตำบล", category: "ประเภทร้าน", all: "ทั้งหมด",
     minRev: "จำนวนรีวิว Google", revAll: "ทั้งหมด", sBrand: "แบรนด์โชว์รูม", hasPhone: "เฉพาะร้านที่มีเบอร์โทร",
@@ -627,14 +643,14 @@ const T = {
     gapNone: "ทุกอำเภอในขอบเขตนี้มีร้านอย่างน้อยหนึ่งร้านตามตัวกรอง",
     aboutNote: d => `ข้อมูลร้านรวบรวมจากการค้นหาใน Google Maps (คำค้นร้านซ่อม อะไหล่ โชว์รูม และร้านยาง) ทุกอำเภอ${d.asOf ? ` เมื่อ ${d.asOf}` : ""} พบทั้งหมด ${fmt(d.dropped.read)} แห่ง ไม่แสดง ${fmt(d.dropped.excluded)} แห่งที่ไม่เกี่ยวกับมอเตอร์ไซค์ ${fmt(d.dropped.closed)} แห่งที่ปิดถาวร และ ${fmt(d.dropped.outside)} แห่งที่อยู่นอกประเทศไทย คะแนน จำนวนรีวิว และเบอร์โทร เป็นข้อมูลตามที่แสดงบน Google Maps ณ วันที่เก็บข้อมูล`,
     catNote: "<b>การแบ่งประเภท</b> ใช้กฎจากหมวดหมู่ใน Google และชื่อร้าน ตามลำดับ: <b>โชว์รูม</b> (หมวดตัวแทนจำหน่ายรถจักรยานยนต์ทั้งรถใหม่และมือสอง หรือชื่อมีคำว่าโชว์รูม/ตัวแทนจำหน่ายพร้อมแบรนด์) → <b>ร้านอะไหล่</b> (หมวดหรือชื่อเป็นอะไหล่/ของแต่ง ที่ไม่ใช่ร้านซ่อม) → <b>Retail</b> (เครือข่าย: ชื่อเดียวกันใน 3 อำเภอขึ้นไปและมีคำว่าสาขา หรือ 6 อำเภอขึ้นไป หรืออยู่ใน chains.csv) → <b>Traditional</b> (ร้านมอเตอร์ไซค์อื่นทั้งหมด) ร้านที่ชื่อมีคำว่ามอเตอร์ไซค์/มอไซค์/จักรยานยนต์จะถูกนับเสมอ แม้ Google จัดเป็นร้านรถยนต์ เหตุผลของแต่ละร้านอยู่ในไฟล์ Excel (category_reason)",
-    qHead: ["ประเภท", "ร้าน", "พิกัดจริง", "โดยประมาณ", "มีเบอร์", "มีรีวิว"],
+    qHead: ["ขอบเขต", "ร้าน", "พิกัดจริง", "โดยประมาณ", "มีเบอร์", "มีรีวิว"],
   },
 };
 
 /* ------------------------------------------------------------------ data */
 const CATS = D.cats;                       // traditional, retail, parts, showroom
-const CAT_ORDER = ["showroom", "retail", "parts", "traditional"];
-const CAT_LETTER = { traditional: "T", retail: "R", parts: "P", showroom: "S" };
+const CAT_ORDER = ["shop"];
+const CAT_LETTER = { shop: "" };
 const catVar = c => `var(--c-${c})`;
 const PROV = {};
 D.provinces.features.forEach(f => { PROV[f.properties.c] = f.properties; });
@@ -660,7 +676,7 @@ let lang = "th";
 let view = { lvl: "auto", rank: "p", gap: false, names: true, metric: "count", sort: "rev", base: "streets" };
 const PP = D.pop.prov, DPOP = D.pop.dist || {};
 const HAS_DPOP = Object.keys(DPOP).length > 0;
-const LS = "2w-map-v1";
+const LS = "2w-map-v2";
 try {
   const saved = JSON.parse(localStorage.getItem(LS) || "null");
   if (saved && saved.st) { st = Object.assign(DEFAULT(), saved.st); st.cats = st.cats.filter(c => present.has(c)); st.brands = st.brands.filter(b => BRANDS_PRESENT.includes(b)); }
@@ -677,6 +693,7 @@ const rName = k => lang === "th" ? REG[k].th : REG[k].en;
 const fmt = n => n.toLocaleString("en-US");
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
+let radiusCenter = null, radiusKm = 5, pinMode = false, radiusMarker = null, radiusCircle = null;
 function match(s, except) {
   if (except !== "cat" && !st.cats.includes(s.cat)) return false;
   if (except !== "minrev" && s.rev < st.minRev) return false;
@@ -685,6 +702,7 @@ function match(s, except) {
   if (except !== "prov" && except !== "region" && st.provs.length && !st.provs.includes(s.pc)) return false;
   if (st.phone && !s.phone) return false;
   if (!st.approx && s.prec > 0) return false;
+  if (radiusCenter && (s.prec > 0 || s.distance > radiusKm)) return false;
   if (st.q && !s.hay.includes(st.q)) return false;
   return true;
 }
@@ -786,7 +804,7 @@ function mkArea(fc, lvl) {
       }, { sticky: true, className: "ptip", direction: "top", offset: [0, -8] });
       l.on("mouseover", () => { l.setStyle({ weight: 2, color: C.accent }); l.bringToFront(); });
       l.on("mouseout", () => l.setStyle(areaStyle(f, lvl)));
-      l.on("click", e => areaPopup(e.latlng, lvl, codeOf(f, lvl), l));
+      l.on("click", e => { if (!pinMode) areaPopup(e.latlng, lvl, codeOf(f, lvl), l); });
     },
   });
 }
@@ -854,7 +872,7 @@ function clusterIcon(c) {
 const clusterOpts = { showCoverageOnHover: false, spiderfyOnMaxZoom: true, maxClusterRadius: 46, disableClusteringAtZoom: 14, iconCreateFunction: clusterIcon, chunkedLoading: true };
 let pinLayer = L.markerClusterGroup(clusterOpts).addTo(map);
 const markers = S.map(s => {
-  const cls = ["pin", s.chain ? "sq" : "", s.prec > 0 ? "ap" : ""].join(" ");
+  const cls = ["pin", s.prec > 0 ? "ap" : ""].join(" ");
   const m = L.marker([s.lat, s.lon], {
     icon: L.divIcon({ className: "pw", iconSize: [24, 24], html: `<span class="${cls}" style="--c:${catVar(s.cat)}">${CAT_LETTER[s.cat]}</span>` }),
     title: s.name, keyboard: false, riseOnHover: true,
@@ -876,17 +894,15 @@ const hasTel = p => /\d{6,}/.test(String(p).replace(/\D/g, ""));
 function shopPopup(s) {
   const rows = [
     s.gcat && [t("gcat"), s.gcat],
-    s.chainName && s.cat !== "showroom" && [t("chainName"), s.chainName],
-    s.brand && [t("sBrand"), s.brand],
+    radiusCenter && [t("distance"), `${s.distance.toFixed(2)} km`],
     s.addr && [t("addr"), s.addr],
     s.tam && [t("subdistrict"), s.tam],
     [t("district"), s.dist || "–"],
     [t("prov"), `${pName(s.pc)} · ${rName(s.r)}`],
   ].filter(Boolean);
   const phone = s.phone ? (hasTel(s.phone) ? `<a href="${esc(telHref(s.phone))}">${esc(s.phone)}</a>` : esc(s.phone)) : "–";
-  return `<div class="pp-brand"><i style="background:${catVar(s.cat)}"></i>${esc(cName(s.cat))}</div>
-    <div class="pp-name">${esc(s.name)}</div>
-    <div class="pp-rate">${s.rev ? `<span class="stars" aria-hidden="true">${stars(s.rating || 0)}</span> <b>${s.rating ? s.rating.toFixed(1) : "–"}</b> · ${esc(t("reviews")(fmt(s.rev)))}` : esc(t("noReviews"))}<span class="pp-tag">${s.chain ? t("chain") : t("indep")}</span></div>
+  return `<div class="pp-name">${esc(s.name)}</div>
+    <div class="pp-rate">${s.rating ? `<span class="stars" aria-hidden="true">${stars(s.rating)}</span> <b>${s.rating.toFixed(1)}</b> · ${esc(t("reviews")(fmt(s.rev)))}` : esc(t("noRating"))}</div>
     <dl class="pp-dl"><dt>${esc(t("phone"))}</dt><dd>${phone}</dd>${rows.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join("")}</dl>
     ${s.prec > 0 ? `<div class="pp-warn">${esc(t("approxNote")(s))}</div>` : ""}
     <div class="pp-links"><a href="${esc(gmapsUrl(s))}" target="_blank" rel="noopener">${s.url ? t("gmapsOpen") : t("gmapsFind")} ↗</a>${s.web ? `<a href="${esc(s.web)}" target="_blank" rel="noopener">${esc(t("web"))} ↗</a>` : ""}</div>`;
@@ -900,7 +916,7 @@ function areaPopup(latlng, lvl, code, layer) {
   const names = lvl === "p" ? "" : top.slice(0, 6).map(s => `<li><i style="background:${catVar(s.cat)}"></i>${esc(s.name)}${s.rev ? ` <span style="color:var(--muted)">(${fmt(s.rev)})</span>` : ""}</li>`).join("") + (here.length > 6 ? `<li class="more">${esc(t("more")(here.length - 6))}</li>` : "");
   popupArea = layer;
   let dem = "";
-  if (lvl === "p" || (lvl === "d" && DPOP[code] != null)) {
+  if (!radiusCenter && (lvl === "p" || (lvl === "d" && DPOP[code] != null))) {
     const pop = lvl === "p" ? PP[code] : DPOP[code], n = here.length;
     dem = `<dl class="pp-demand"><dt>${esc(t("dPop"))}</dt><dd>${fmt(pop)}</dd><dt>${esc(t("dPps"))}</dt><dd>${n ? fmt(Math.round(pop / n)) : esc(t("noShop"))}</dd></dl>`;
   }
@@ -916,6 +932,20 @@ map.on("popupopen", e => {
 });
 map.on("zoomend", () => { $("map").classList.toggle("z-near", map.getZoom() >= 12); applyLevel(); });
 map.on("moveend", refreshLabels);
+map.on("click", e => {
+  if (!pinMode) return;
+  radiusCenter = e.latlng;
+  pinMode = false;
+  S.forEach(s => { s.distance = radiusCenter.distanceTo([s.lat, s.lon]) / 1000; });
+  if (radiusMarker) map.removeLayer(radiusMarker);
+  if (radiusCircle) map.removeLayer(radiusCircle);
+  radiusMarker = L.circleMarker(radiusCenter, { radius: 8, color: "#fff", weight: 3, fillColor: "#e34948", fillOpacity: 1, interactive: false }).addTo(map);
+  radiusCircle = L.circle(radiusCenter, { radius: radiusKm * 1000, color: "#27509b", weight: 2, fillOpacity: 0.08, interactive: false }).addTo(map);
+  view.metric = "count";
+  view.gap = false;
+  map.closePopup();
+  update();
+});
 
 /* Base maps without API keys.
    Streets / Light: OpenMapTiles vector tiles served free by OpenFreeMap (no key, no sign-up), drawn with MapLibre GL
@@ -1013,31 +1043,9 @@ function renderStatic() {
   $("demo-note").innerHTML = t("demoNote");
   $("src-note").textContent = t("srcNote")(D);
   $("about-note").textContent = t("aboutNote")(D);
-  $("cat-note").innerHTML = t("catNote");
   const q = D.quality, h = t("qHead");
   const pct = (a, b) => b ? Math.round(a / b * 100) + "%" : "–";
   $("qual").innerHTML = `<tr>${h.map(x => `<th>${esc(x)}</th>`).join("")}</tr>` + CAT_ORDER.filter(c => q[c]).map(c => `<tr><td>${esc(cName(c))}</td><td>${fmt(q[c].n)}</td><td>${fmt(q[c].exact)}</td><td>${fmt(q[c].approx)}</td><td>${pct(q[c].phone, q[c].n)}</td><td>${pct(q[c].rated, q[c].n)}</td></tr>`).join("");
-}
-function renderCats() {
-  const facet = S.filter(s => match(s, "cat"));
-  const by = {}; facet.forEach(s => { const o = by[s.cat] = by[s.cat] || { n: 0, c: 0 }; o.n++; if (s.chain) o.c++; });
-  const max = Math.max(1, ...Object.values(by).map(o => o.n));
-  $("cats").innerHTML = CAT_ORDER.filter(c => present.has(c)).map(c => {
-    const o = by[c] || { n: 0, c: 0 }, on = st.cats.includes(c);
-    return `<button class="brand" type="button" data-c="${c}" aria-pressed="${on}">
-      <span class="sw" style="background:${catVar(c)}"></span>
-      <span class="nm">${esc(cName(c))}</span><span class="ct">${fmt(o.n)}</span>
-      <span class="bar"><i style="width:${o.n / max * 100}%;background:${catVar(c)}"></i></span>
-      <span class="sub">${esc(CAT_SUB[lang][c])}</span></button>`;
-  }).join("");
-}
-function renderBrandChips() {
-  const showOn = st.cats.includes("showroom") && BRANDS_PRESENT.length > 0;
-  $("brand-field").hidden = !showOn;
-  if (!showOn) return;
-  const by = {}; S.forEach(s => { if (s.brand && match(s, "brand")) by[s.brand] = (by[s.brand] || 0) + 1; });
-  $("sbrands").innerHTML = BRANDS_PRESENT.filter(b => by[b] || st.brands.includes(b)).sort((a, b) => (by[b] || 0) - (by[a] || 0))
-    .map(b => `<button class="chip" type="button" data-b="${esc(b)}" aria-pressed="${st.brands.includes(b)}">${esc(b)}<span class="n">${fmt(by[b] || 0)}</span></button>`).join("");
 }
 function renderRegions() {
   const by = {}; S.forEach(s => { if (match(s, "region")) by[s.r] = (by[s.r] || 0) + 1; });
@@ -1082,7 +1090,7 @@ function renderCharts(rows) {
   const withPhone = rows.length ? Math.round(rows.filter(s => s.phone).length / rows.length * 100) : 0;
   const revs = rows.map(s => s.rev).sort((a, b) => a - b);
   const median = revs.length ? revs[Math.floor(revs.length / 2)] : 0;
-  $("kpis").innerHTML = [[fmt(rows.length), t("kShops")], [`${fmt(covered)}<small>/${fmt(scopeD)}</small>`, t("kDist")], [withPhone + "%", t("kPhone")], [fmt(median), t("kRev")]]
+  $("kpis").innerHTML = [[fmt(rows.length), t("kShops")], [radiusCenter ? fmt(covered) : `${fmt(covered)}<small>/${fmt(scopeD)}</small>`, t("kDist")], [withPhone + "%", t("kPhone")], [fmt(median), t("kRev")]]
     .map(([v, l]) => `<div class="kpi"><b>${v}</b><span>${esc(l)}</span></div>`).join("");
   const bc = {}, pc = {};
   rows.forEach(s => { bc[s.cat] = (bc[s.cat] || 0) + 1; pc[s.pc] = (pc[s.pc] || 0) + 1; });
@@ -1093,7 +1101,7 @@ function renderCharts(rows) {
   if (lead && Object.keys(bc).length > 1) ins += t("insightLead")(esc(cName(lead)), Math.round(bc[lead] / rows.length * 100));
   if (topP && Object.keys(pc).length > 1) ins += t("insightProv")(esc(pName(topP)), fmt(pc[topP]));
   const scopePop = Object.keys(PROV).filter(inScope).reduce((a, c) => a + PP[c], 0);
-  if (rows.length && !st.q) ins += t("insightPps")(fmt(Math.round(scopePop / rows.length)));
+  if (rows.length && !st.q && !radiusCenter) ins += t("insightPps")(fmt(Math.round(scopePop / rows.length)));
   if (best && best.rev) ins += t("insightTop")(esc(best.name), fmt(best.rev));
   $("insight").innerHTML = ins || esc(rows.length ? "" : t("noShops"));
 }
@@ -1129,14 +1137,22 @@ const SORTS = {
   rate: (a, b) => (b.rev >= 10) - (a.rev >= 10) || (b.rating || 0) - (a.rating || 0) || b.rev - a.rev,
   area: (a, b) => a.r.localeCompare(b.r) || pName(a.pc).localeCompare(pName(b.pc), lang) || (a.dist || "").localeCompare(b.dist || "", "th") || a.name.localeCompare(b.name, "th"),
 };
+function sortRows(rows) {
+  if (!radiusCenter) return rows.slice().sort(SORTS[view.sort] || SORTS.rev);
+  const rated = s => Number.isFinite(s.rating) && s.rating > 0 && s.rating <= 5;
+  const score = s => 0.5 * (s.rating / 5) + 0.5 * (1 - s.distance / radiusKm);
+  return rows.slice().sort((a, b) => Number(rated(b)) - Number(rated(a))
+    || (rated(a) ? score(b) - score(a) : 0)
+    || a.distance - b.distance || b.rev - a.rev || a.name.localeCompare(b.name, "th"));
+}
 function renderList(rows) {
-  const sorted = rows.slice().sort(SORTS[view.sort] || SORTS.rev);
+  const sorted = sortRows(rows);
   $("sort").querySelectorAll("button").forEach(b => b.setAttribute("aria-pressed", b.dataset.v === view.sort));
   $("list-count").textContent = t("showing")(Math.min(LIST_MAX, rows.length), rows.length);
   $("list").innerHTML = sorted.length ? sorted.slice(0, LIST_MAX).map(s => `<button class="li" type="button" data-i="${s.i}">
-    <span class="dot${s.chain ? " sq" : ""}" style="background:${catVar(s.cat)}"></span>
-    <span class="t">${esc(s.name)}</span>${s.rev ? `<span class="badge">★ ${s.rating ? s.rating.toFixed(1) : "–"} · ${fmt(s.rev)}</span>` : s.prec > 0 ? `<span class="badge">≈</span>` : "<span></span>"}
-    <span class="m">${esc(cName(s.cat))} · ${esc(s.dist ? s.dist + ", " : "")}${esc(pName(s.pc))}${s.phone ? " · " + esc(s.phone) : ""}</span></button>`).join("") : `<div class="empty" style="padding:12px">${esc(t("noShops"))}</div>`;
+    <span class="dot" style="background:${catVar(s.cat)}"></span>
+    <span class="t">${esc(s.name)}</span>${s.rating ? `<span class="badge">★ ${s.rating.toFixed(1)} · ${fmt(s.rev)}</span>` : s.prec > 0 ? `<span class="badge">≈</span>` : "<span></span>"}
+    <span class="m">${radiusCenter ? `${s.distance.toFixed(2)} km · ` : ""}${esc(s.dist ? s.dist + ", " : "")}${esc(pName(s.pc))}${s.phone ? " · " + esc(s.phone) : ""}</span></button>`).join("") : `<div class="empty" style="padding:12px">${esc(t("noShops"))}</div>`;
   $("copy-msg").textContent = ""; $("copybox").hidden = true;
 }
 function renderLegend() {
@@ -1146,9 +1162,7 @@ function renderLegend() {
     <div class="lg-ramp-labels"><span></span>${BRK.map(b => `<span>${esc(fmtK(b))}</span>`).join("")}</div>
     <div class="lg-foot">${esc(t("lgTop"))}</div>
     ${view.lvl === "auto" && lvl === "p" && map.getZoom() >= 8 ? `<div class="lg-foot">${esc(t("provOnly"))}</div>` : ""}</div>` : "";
-  $("legend").innerHTML = `<div class="lg-row">${CAT_ORDER.filter(c => present.has(c) && st.cats.includes(c)).map(c => `<span class="lg-item"><span class="pin" style="--c:${catVar(c)};width:10px;height:10px"></span>${esc(cName(c))}</span>`).join("")}</div>
-    <div class="lg-row lg-shapes"><span class="lg-item"><span class="pin sq" style="--c:var(--ink-2);width:10px;height:10px"></span>${esc(t("lgChain"))}</span>
-    <span class="lg-item"><span class="pin" style="--c:var(--ink-2);width:10px;height:10px"></span>${esc(t("lgIndep"))}</span>
+  $("legend").innerHTML = `<div class="lg-row lg-shapes"><span class="lg-item"><span class="pin" style="--c:var(--c-shop);width:10px;height:10px"></span>${esc(cName("shop"))}</span>
     <span class="lg-item"><span class="pin ap" style="--c:var(--ink-2);width:10px;height:10px"></span>${esc(t("lgApprox"))}</span></div>
     ${metricBlock}
     ${shade && !metricBlock ? `<div><div class="lg-title">${esc(t("lgDensity")(lvl))}</div><div class="lg-ramp">${[0, 1, 2, 3, 4, 5, 6].map(i => `<i style="background:var(--s${i});${i === 0 ? "box-shadow:inset 0 0 0 1px var(--prov-stroke)" : ""}"></i>`).join("")}</div><div class="lg-ramp-labels">${BIN_LABELS[lvl].map(l => `<span>${l}</span>`).join("")}</div></div>` : ""}
@@ -1163,7 +1177,7 @@ function activeFilters() {
 function syncControls() {
   $("metric").value = view.metric;
   $("lvl").querySelectorAll("button").forEach(b => { b.disabled = b.dataset.v !== "auto" && !metricLevels(view.metric).includes(b.dataset.v); });
-  const n = activeFilters();
+  const n = activeFilters() + (radiusCenter ? 1 : 0);
   $("map-reset").disabled = !n;
   $("map-reset-label").textContent = n ? `${t("reset")} (${n})` : t("reset");
   $("minrev").querySelectorAll("button").forEach(b => b.setAttribute("aria-pressed", +b.dataset.v === st.minRev));
@@ -1172,11 +1186,21 @@ function syncControls() {
   $("phone").checked = st.phone;
   $("lyr-gap").checked = view.gap;
   $("lyr-names").checked = view.names;
+  $("place-pin").setAttribute("aria-pressed", pinMode);
+  map.getPane("markerPane").style.visibility = pinMode ? "hidden" : "";
+  map.getPane("shadowPane").style.visibility = pinMode ? "hidden" : "";
+  $("clear-pin").disabled = !radiusCenter && !pinMode;
+  $("nearby-status").textContent = pinMode ? t("nearbyPicking") : radiusCenter
+    ? t("nearbyActive")(radiusCenter.lat.toFixed(5), radiusCenter.lng.toFixed(5)) : t("nearbyIdle");
+  $("sort").hidden = !!radiusCenter;
+  $("potential-section").hidden = $("gaps-section").hidden = !!radiusCenter;
+  $("metric").querySelector('[value="pps"]').disabled = !!radiusCenter;
+  $("lyr-gap").disabled = !!radiusCenter;
 }
 function update(refit) {
   computeCounts();
   const rows = filtered();
-  renderCats(); renderBrandChips(); renderRegions(); renderProvDropdown(); renderCharts(rows); renderPotential(); renderGaps(); renderList(rows);
+  renderRegions(); renderProvDropdown(); renderCharts(rows); renderPotential(); renderGaps(); renderList(rows);
   syncControls();
   styleAll(); renderLegend(); drawPins();
   if (refit) fitScope();
@@ -1184,21 +1208,7 @@ function update(refit) {
 }
 
 /* ------------------------------------------------------------------ events */
-$("cats").addEventListener("click", e => {
-  const b = e.target.closest("[data-c]"); if (!b) return;
-  const k = b.dataset.c;
-  st.cats = st.cats.includes(k) ? st.cats.filter(x => x !== k) : [...st.cats, k];
-  if (!st.cats.includes("showroom")) st.brands = [];
-  update();
-});
-$("cat-all").addEventListener("click", () => { st.cats = CATS.filter(c => present.has(c)); update(); });
 $("minrev").addEventListener("click", e => { const b = e.target.closest("[data-v]"); if (b) { st.minRev = +b.dataset.v; update(); } });
-$("sbrands").addEventListener("click", e => {
-  const b = e.target.closest("[data-b]"); if (!b) return;
-  const k = b.dataset.b;
-  st.brands = st.brands.includes(k) ? st.brands.filter(x => x !== k) : [...st.brands, k];
-  update();
-});
 $("regions").addEventListener("click", e => {
   const b = e.target.closest("[data-r]"); if (!b) return;
   const k = b.dataset.r;
@@ -1218,7 +1228,23 @@ $("gaps").addEventListener("click", e => { const b = e.target.closest("[data-a]"
 $("approx").addEventListener("change", e => { st.approx = e.target.checked; update(); });
 $("phone").addEventListener("change", e => { st.phone = e.target.checked; update(); });
 let qT; $("q").addEventListener("input", e => { clearTimeout(qT); qT = setTimeout(() => { st.q = e.target.value.trim().toLowerCase(); update(); }, 160); });
-const resetFilters = () => { st = DEFAULT(); $("q").value = ""; map.closePopup(); update(true); };
+const clearPin = () => {
+  radiusCenter = null; pinMode = false;
+  if (radiusMarker) { map.removeLayer(radiusMarker); radiusMarker = null; }
+  if (radiusCircle) { map.removeLayer(radiusCircle); radiusCircle = null; }
+};
+$("place-pin").addEventListener("click", () => {
+  pinMode = !pinMode;
+  syncControls();
+  if (pinMode && window.matchMedia("(max-width: 820px)").matches) document.querySelector(".mapwrap").scrollIntoView({ behavior: "smooth" });
+});
+$("clear-pin").addEventListener("click", () => { clearPin(); update(); });
+$("radius").addEventListener("change", e => {
+  radiusKm = Number(e.target.value);
+  if (radiusCircle) radiusCircle.setRadius(radiusKm * 1000);
+  update();
+});
+const resetFilters = () => { st = DEFAULT(); clearPin(); $("q").value = ""; map.closePopup(); update(true); };
 $("reset").addEventListener("click", resetFilters);
 $("map-reset").addEventListener("click", resetFilters);
 const setLang = l => { lang = l; renderStatic(); update(); refreshLabels(); localizeLabels(); };
@@ -1251,10 +1277,10 @@ $("list").addEventListener("click", e => {
   else { map.setView(m.getLatLng(), Math.max(map.getZoom(), 14)); m.openPopup(); }
 });
 $("copy").addEventListener("click", () => {
-  const rows = filtered().sort(SORTS[view.sort] || SORTS.rev);
-  const head = ["Category", "Shop name", "Google category", "Rating", "Reviews", "Phone", "Chain", "Showroom brand", "Region", "Province", "District", "Sub-district", "Address", "Lat", "Lon", "Location", "Google Maps", "Website"];
+  const rows = sortRows(filtered());
+  const head = ["Shop name", "Google category", "Rating", "Reviews", "Phone", "Region", "Province", "District", "Sub-district", "Address", "Lat", "Lon", "Location", "Google Maps", "Website", "Straight-line distance (km)"];
   const clean = v => String(v ?? "").replace(/[\t\r\n]+/g, " ");
-  const tsv = [head.join("\t"), ...rows.map(s => [CAT_NAME.en[s.cat], s.name, s.gcat, s.rating ?? "", s.rev, s.phone, s.chainName, s.brand, REG[s.r].en, PROV[s.pc].en + " / " + PROV[s.pc].th, s.dist, s.tam, s.addr, s.lat, s.lon, ["Exact GPS", "Approx. (sub-district)", "Approx. (district)", "Approx. (province)"][s.prec], gmapsUrl(s), s.web].map(clean).join("\t"))].join("\n");
+  const tsv = [head.join("\t"), ...rows.map(s => [s.name, s.gcat, s.rating ?? "", s.rev, s.phone, REG[s.r].en, PROV[s.pc].en + " / " + PROV[s.pc].th, s.dist, s.tam, s.addr, s.lat, s.lon, ["Exact GPS", "Approx. (sub-district)", "Approx. (district)", "Approx. (province)"][s.prec], gmapsUrl(s), s.web, radiusCenter ? s.distance.toFixed(2) : ""].map(clean).join("\t"))].join("\n");
   const fallback = () => { $("copy-msg").textContent = t("copyFail"); const box = $("copybox"); box.hidden = false; box.value = tsv; box.focus(); box.select(); };
   try { navigator.clipboard.writeText(tsv).then(() => { $("copy-msg").textContent = t("copied")(fmt(rows.length)); }, fallback); } catch (e) { fallback(); }
 });

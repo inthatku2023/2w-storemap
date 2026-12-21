@@ -3,12 +3,11 @@
 
 Reads the Google Maps scrape (data/raw/gmaps/gmaps_shops_*.csv, all files
 merged, newest wins per place), assigns every shop to its province / district /
-sub-district by GPS, classifies it (traditional / retail / parts / showroom, see
-scripts/classify.py) and writes:
+sub-district by GPS, filters unrelated results, and writes:
 
   data/processed/shops.csv      one row per shop on the map (open in Excel)
   data/processed/excluded.csv   search results dropped as not motorcycle-related
-  data/processed/province_summary.csv   shops per category + people per shop
+  data/processed/province_summary.csv   shop counts + people per shop
   index.html                    self-contained interactive map (GitHub Pages)
   dist/artifact.html + dist/subdistricts.json   claude.ai Artifact version
 
@@ -34,7 +33,7 @@ from shapely.ops import unary_union
 from shapely.strtree import STRtree
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from classify import BRANDS, CATEGORIES, classify  # noqa: E402
+from classify import exclusion_reason, load_overrides  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 RAW = ROOT / "data" / "raw"
@@ -59,7 +58,6 @@ REGIONS = [
 ROYIN_TO_KEY = {"Central": "C", "North": "N", "Northeast": "NE", "East": "E", "West": "W", "South": "S"}
 PRECISION = ["exact", "subdistrict", "district", "province"]
 ICON = re.compile("[\ue000-\uf8ff]")
-SHOWROOM_BRANDS = [b for b, _ in BRANDS] + ["Used / multi-brand", "Other"]
 
 
 # --------------------------------------------------------------------------- utils
@@ -268,27 +266,27 @@ def main():
     raw, demo, as_of, files = load_scrape()
     geo = Geo()
     rows, dropped = place(raw, geo)
-    info = classify(rows, CONFIG)
-    excluded = [r for r in rows if r["category"] == "excluded"]
-    rows = [r for r in rows if r["category"] != "excluded"]
+    overrides = load_overrides(CONFIG / "overrides.csv")
+    excluded = []
+    kept = []
+    for r in rows:
+        reason = exclusion_reason(r, overrides)
+        if reason:
+            r["category_reason"] = reason
+            excluded.append(r)
+        else:
+            kept.append(r)
+    rows = kept
     pop = load_population(geo)
     reg_en = {k: en for k, en, _ in REGIONS}
 
     print(f"\n{len(raw)} places read → {len(rows)} on the map "
           f"({len(excluded)} not motorcycle-related, {dropped['closed']} permanently closed, {dropped['outside']} outside Thailand)")
-    for c in CATEGORIES:
-        print(f"  {c:<12} {sum(r['category'] == c for r in rows):>6}")
-    if info["chains"]:
-        print("\nAuto-detected chains (name stem → districts). Check these; edit data/config/chains.csv / overrides.csv:")
-        for s, n in info["chains"][:25]:
-            print(f"  {n:>4}  {s}")
-
     PROC.mkdir(parents=True, exist_ok=True)
 
     def out_row(r):
         p = geo.provinces[r["province"]]
-        return {"category": r["category"], "category_reason": r["category_reason"], "showroom_brand": r["showroom_brand"],
-                "is_chain": r["is_chain"], "chain_name": r["chain_name"], "name": r["name"],
+        return {"name": r["name"],
                 "gmaps_category": clean(r.get("gmaps_category")), "rating": num(r.get("rating")), "reviews": int(num(r.get("reviews")) or 0),
                 "phone": clean(r.get("phone")), "website": clean(r.get("website")), "address": clean(r.get("address")),
                 "region": reg_en[r["region"]], "province_th": p["th"], "province_en": p["en"], "district_th": r["district"],
@@ -301,12 +299,11 @@ def main():
                   for r in excluded]).to_csv(PROC / "excluded.csv", index=False, encoding="utf-8-sig")
 
     summ = []
-    piv = df.pivot_table(index="province_th", columns="category", values="place_key", aggfunc="count").fillna(0).astype(int) if len(df) else pd.DataFrame()
+    province_counts = df.groupby("province_th").size() if len(df) else pd.Series(dtype=int)
     for p in sorted(geo.provinces.values(), key=lambda p: p["code"]):
-        n = {c: int(piv.loc[p["th"], c]) if p["th"] in piv.index and c in piv.columns else 0 for c in CATEGORIES}
-        tot = sum(n.values())
+        tot = int(province_counts.get(p["th"], 0))
         summ.append({"province_code": p["code"], "province_th": p["th"], "province_en": p["en"], "region": reg_en[p["region"]],
-                     **{f"shops_{c}": n[c] for c in CATEGORIES}, "shops_total": tot, "population": pop["prov"][p["code"]],
+                     "shops_total": tot, "population": pop["prov"][p["code"]],
                      "people_per_shop": round(pop["prov"][p["code"]] / tot) if tot else None})
     pd.DataFrame(summ).to_csv(PROC / "province_summary.csv", index=False, encoding="utf-8-sig")
 
@@ -321,22 +318,22 @@ def main():
         k = r["place_key"]
         return k if k.startswith("ChIJ") else clean(r.get("gmaps_url"))
     shops = [[
-        CATEGORIES.index(r["category"]), r["name"], gidx[clean(r.get("gmaps_category"))],
+        0, r["name"], gidx[clean(r.get("gmaps_category"))],
         num(r.get("rating")), int(num(r.get("reviews")) or 0), clean(r.get("phone")), clean(r.get("address")),
         prov_codes[r["province"]], r["district"], r["amp_code"], r["tam_code"], r["tambon"],
         round(r["lat"], 5), round(r["lon"], 5), PRECISION.index(r["precision"]), link(r),
-        1 if r["is_chain"] else 0, r["chain_name"], SHOWROOM_BRANDS.index(r["showroom_brand"]) if r["showroom_brand"] else -1,
+        0, "", -1,
         clean(r.get("website")),
     ] for r in rows]
     quality = {}
     for r in rows:
-        q = quality.setdefault(r["category"], dict(n=0, exact=0, approx=0, phone=0, rated=0))
+        q = quality.setdefault("shop", dict(n=0, exact=0, approx=0, phone=0, rated=0))
         q["n"] += 1
         q["exact" if r["precision"] == "exact" else "approx"] += 1
         q["phone"] += bool(clean(r.get("phone")))
         q["rated"] += bool(num(r.get("reviews")))
     payload = dict(
-        demo=demo, asOf=as_of, files=files, cats=CATEGORIES, brands=SHOWROOM_BRANDS, gcats=gcats,
+        demo=demo, asOf=as_of, files=files, cats=["shop"], brands=[], gcats=gcats,
         regions=[dict(k=k, en=en, th=th) for k, en, th in REGIONS],
         provinces=province_geojson(geo), regionOutlines=region_outlines(geo), districts=district_geojson(geo),
         shops=shops, quality=quality, dropped=dict(dropped, excluded=len(excluded), read=len(raw)), pop=pop,
