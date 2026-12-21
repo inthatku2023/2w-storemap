@@ -257,6 +257,32 @@ def region_outlines(geo):
     return dict(type="FeatureCollection", features=feats)
 
 
+WEEK = ["จ", "อ", "พ", "พฤ", "ศ", "ส", "อา"]
+
+
+def hours_summary(h: str) -> tuple[str, int]:
+    """'จ 08:00–18:00; …; อา ปิด' → ('จ–ส 08:00–18:00 · อา ปิด', 6 open days). Consecutive days with the same
+    hours are grouped."""
+    days = {}
+    for part in (h or "").split(";"):
+        part = part.strip()
+        for d in sorted(WEEK, key=len, reverse=True):
+            if part.startswith(d + " "):
+                days[d] = part[len(d) + 1:].strip()
+                break
+    if len(days) < 5:
+        return "", 0
+    groups = []
+    for d in WEEK:
+        v = days.get(d, "?")
+        if groups and groups[-1][1] == v:
+            groups[-1][0].append(d)
+        else:
+            groups.append(([d], v))
+    text = " · ".join(f"{g[0]}{'–' + g[-1] if len(g) > 1 else ''} {v}" for g, v in groups)
+    return text, sum(1 for v in days.values() if v != "ปิด")
+
+
 def dumps(obj):
     return json.dumps(obj, ensure_ascii=False, separators=(",", ":"))
 
@@ -292,6 +318,8 @@ def main():
                 "region": reg_en[r["region"]], "province_th": p["th"], "province_en": p["en"], "district_th": r["district"],
                 "subdistrict_th": r["tambon"], "district_code": r["amp_code"], "subdistrict_code": r["tam_code"],
                 "lat": round(r["lat"], 6), "lon": round(r["lon"], 6), "location_precision": r["precision"],
+                "hours": clean(r.get("hours")), "hours_summary": hours_summary(clean(r.get("hours")))[0],
+                "open_days_per_week": hours_summary(clean(r.get("hours")))[1] or "",
                 "gmaps_url": clean(r.get("gmaps_url")), "place_key": r["place_key"], "source_file": r["source_file"]}
     df = pd.DataFrame([out_row(r) for r in rows])
     df.to_csv(PROC / "shops.csv", index=False, encoding="utf-8-sig")
@@ -323,7 +351,7 @@ def main():
         prov_codes[r["province"]], r["district"], r["amp_code"], r["tam_code"], r["tambon"],
         round(r["lat"], 5), round(r["lon"], 5), PRECISION.index(r["precision"]), link(r),
         0, "", -1,
-        clean(r.get("website")),
+        clean(r.get("website")), hours_summary(clean(r.get("hours")))[0],
     ] for r in rows]
     quality = {}
     for r in rows:

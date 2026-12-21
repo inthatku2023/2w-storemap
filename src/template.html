@@ -564,7 +564,7 @@ const T = {
     copied: n => `Copied ${n} rows. Paste into Excel.`, copyFail: "Copy is blocked here. Select the text below and copy it.",
     noShops: "No shops match these filters.", shopsWord: n => n === 1 ? "shop" : "shops",
     chain: "Chain / brand network", indep: "Independent", addr: "Address", phone: "Phone", district: "District", subdistrict: "Sub-district", prov: "Province",
-    gcat: "Google category", chainName: "Chain", web: "Website", reviews: n => `${n} ${n === 1 ? "review" : "reviews"}`, noReviews: "No reviews yet",
+    gcat: "Google category", chainName: "Chain", web: "Website", hours: "Opening hours", reviews: n => `${n} ${n === 1 ? "review" : "reviews"}`, noReviews: "No reviews yet",
     approxNote: s => s.prec === 1 ? `Approximate pin: Google gave no coordinates, so it is placed inside sub-district ${s.tam}.`
       : s.prec === 2 ? `Approximate pin: Google gave no coordinates, so it is placed inside ${s.dist} district (the area searched).`
       : "Approximate pin: placed in the province. Google gave no coordinates.",
@@ -616,7 +616,7 @@ const T = {
     copied: n => `คัดลอก ${n} แถวแล้ว วางใน Excel ได้เลย`, copyFail: "คัดลอกอัตโนมัติไม่ได้ กรุณาเลือกข้อความด้านล่างแล้วคัดลอก",
     noShops: "ไม่พบร้านตามตัวกรองนี้", shopsWord: () => "ร้าน",
     chain: "เครือข่าย / แบรนด์", indep: "ร้านอิสระ", addr: "ที่อยู่", phone: "โทร", district: "อำเภอ/เขต", subdistrict: "ตำบล/แขวง", prov: "จังหวัด",
-    gcat: "หมวดใน Google", chainName: "เครือข่าย", web: "เว็บไซต์", reviews: n => `${n} รีวิว`, noReviews: "ยังไม่มีรีวิว",
+    gcat: "หมวดใน Google", chainName: "เครือข่าย", web: "เว็บไซต์", hours: "เวลาเปิด", reviews: n => `${n} รีวิว`, noReviews: "ยังไม่มีรีวิว",
     approxNote: s => s.prec === 1 ? `ตำแหน่งโดยประมาณ: Google ไม่มีพิกัด จึงวางหมุดภายในตำบล${s.tam}`
       : s.prec === 2 ? `ตำแหน่งโดยประมาณ: Google ไม่มีพิกัด จึงวางหมุดภายในอำเภอ${s.dist} (พื้นที่ที่ค้นหา)`
       : "ตำแหน่งโดยประมาณ: วางหมุดในจังหวัด เนื่องจาก Google ไม่มีพิกัด",
@@ -662,7 +662,7 @@ const REG = Object.fromEntries(D.regions.map(r => [r.k, r]));
 const S = D.shops.map((s, i) => ({
   i, cat: CATS[s[0]], name: s[1], gcat: D.gcats[s[2]], rating: s[3], rev: s[4] || 0, phone: s[5], addr: s[6], pc: s[7], dist: s[8],
   ac: s[9], tc: s[10], tam: s[11], lat: s[12], lon: s[13], prec: s[14], url: s[15], chain: !!s[16] || s[0] === CATS.indexOf("showroom"),
-  chainName: s[17], brand: s[18] >= 0 ? D.brands[s[18]] : "", web: s[19],
+  chainName: s[17], brand: s[18] >= 0 ? D.brands[s[18]] : "", web: s[19], hours: s[20] || "",
   r: PROV[s[7]].r,
   hay: [s[1], D.gcats[s[2]], s[6], s[8], s[11], s[17], PROV[s[7]].th, PROV[s[7]].en, s[9] && DIST[s[9]] ? DIST[s[9]].en : ""].join(" ").toLowerCase(),
 }));
@@ -899,6 +899,7 @@ function shopPopup(s) {
     s.tam && [t("subdistrict"), s.tam],
     [t("district"), s.dist || "–"],
     [t("prov"), `${pName(s.pc)} · ${rName(s.r)}`],
+    s.hours && [t("hours"), s.hours],
   ].filter(Boolean);
   const phone = s.phone ? (hasTel(s.phone) ? `<a href="${esc(telHref(s.phone))}">${esc(s.phone)}</a>` : esc(s.phone)) : "–";
   return `<div class="pp-name">${esc(s.name)}</div>
@@ -1278,9 +1279,9 @@ $("list").addEventListener("click", e => {
 });
 $("copy").addEventListener("click", () => {
   const rows = sortRows(filtered());
-  const head = ["Shop name", "Google category", "Rating", "Reviews", "Phone", "Region", "Province", "District", "Sub-district", "Address", "Lat", "Lon", "Location", "Google Maps", "Website", "Straight-line distance (km)"];
+  const head = ["Shop name", "Google category", "Rating", "Reviews", "Phone", "Region", "Province", "District", "Sub-district", "Address", "Lat", "Lon", "Location", "Google Maps", "Website", "Straight-line distance (km)", "Opening hours"];
   const clean = v => String(v ?? "").replace(/[\t\r\n]+/g, " ");
-  const tsv = [head.join("\t"), ...rows.map(s => [s.name, s.gcat, s.rating ?? "", s.rev, s.phone, REG[s.r].en, PROV[s.pc].en + " / " + PROV[s.pc].th, s.dist, s.tam, s.addr, s.lat, s.lon, ["Exact GPS", "Approx. (sub-district)", "Approx. (district)", "Approx. (province)"][s.prec], gmapsUrl(s), s.web, radiusCenter ? s.distance.toFixed(2) : ""].map(clean).join("\t"))].join("\n");
+  const tsv = [head.join("\t"), ...rows.map(s => [s.name, s.gcat, s.rating ?? "", s.rev, s.phone, REG[s.r].en, PROV[s.pc].en + " / " + PROV[s.pc].th, s.dist, s.tam, s.addr, s.lat, s.lon, ["Exact GPS", "Approx. (sub-district)", "Approx. (district)", "Approx. (province)"][s.prec], gmapsUrl(s), s.web, radiusCenter ? s.distance.toFixed(2) : "", s.hours].map(clean).join("\t"))].join("\n");
   const fallback = () => { $("copy-msg").textContent = t("copyFail"); const box = $("copybox"); box.hidden = false; box.value = tsv; box.focus(); box.select(); };
   try { navigator.clipboard.writeText(tsv).then(() => { $("copy-msg").textContent = t("copied")(fmt(rows.length)); }, fallback); } catch (e) { fallback(); }
 });

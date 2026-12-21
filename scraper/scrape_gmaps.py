@@ -74,7 +74,7 @@ KEYWORDS = [
 
 FIELDS = ["place_key", "name", "gmaps_category", "rating", "reviews", "phone", "address",
           "lat", "lon", "website", "gmaps_url", "status", "keyword", "query_province",
-          "query_district", "query_subdistrict", "detail_scraped", "scraped_at"]
+          "query_district", "query_subdistrict", "detail_scraped", "scraped_at", "hours"]
 
 CAP = 110          # a search returning at least this many places is treated as capped
 END_MARKERS = ["You've reached the end of the list", "คุณได้ดูถึงจุดสิ้นสุดของรายการแล้ว",
@@ -188,7 +188,23 @@ JS_DETAIL = r"""
     const l = el.getAttribute('aria-label');
     if (/รีวิว|review/i.test(l) && /\d/.test(l)) { reviews = l; break; }
   }
+  // Weekly opening hours: the hours table (one row per day), else an aria-label listing the days.
+  const DAY = /^(วัน)?(อาทิตย์|จันทร์|อังคาร|พุธ|พฤหัสบดี|พฤหัส|ศุกร์|เสาร์)|^(Sunday|Monday|Tuesday|Wednesday|Thursday|Friday|Saturday)/i;
+  let hours = [];
+  for (const tr of main.querySelectorAll('table tr')) {
+    const cellText = c => { const lis = c.querySelectorAll('li'); return (lis.length ? [...lis].map(l => l.innerText).join(', ') : (c.innerText || c.getAttribute('aria-label') || '')).replace(/\s+/g, ' ').trim(); };
+    const cells = [...tr.querySelectorAll('td, th')].map(cellText).filter(Boolean);
+    if (cells.length >= 2 && DAY.test(cells[0])) hours.push(cells[0] + ': ' + cells.slice(1).join(', '));
+  }
+  if (!hours.length) {
+    for (const el of main.querySelectorAll('[aria-label]')) {
+      const l = el.getAttribute('aria-label') || '';
+      const n = (l.match(/อาทิตย์|จันทร์|อังคาร|พุธ|พฤหัส|ศุกร์|เสาร์|Sunday|Monday|Tuesday|Wednesday|Thursday|Friday|Saturday/gi) || []).length;
+      if (n >= 5) { hours = l.split(/[;；]/).map(x => x.trim()).filter(x => DAY.test(x)); break; }
+    }
+  }
   return {
+    hours: hours.join(' | '),
     name: h1 ? h1.innerText.trim() : '',
     phone: phoneBtn ? attr(phoneBtn, 'data-item-id').replace('phone:tel:', '') : '',
     address: addrBtn ? (attr(addrBtn, 'aria-label').replace(/^(ที่อยู่|Address)\s*:\s*/, '')) : '',
@@ -256,6 +272,40 @@ def parse_card(c: dict) -> dict:
                 website="", gmaps_url=c["href"].split("?")[0], status=parse_status(text))
 
 
+DAY_NAMES = [  # Monday first; Thai + English, long and short
+    ("จ", r"จันทร์|monday|mon\b"), ("อ", r"อังคาร|tuesday|tue\b"), ("พ", r"พุธ|wednesday|wed\b"),
+    ("พฤ", r"พฤหัส(?:บดี)?|thursday|thu\b"), ("ศ", r"ศุกร์|friday|fri\b"), ("ส", r"เสาร์|saturday|sat\b"),
+    ("อา", r"อาทิตย์|sunday|sun\b")]
+DAY_RX = [(short, re.compile(r"^(?:วัน)?\s*(?:" + rx + r")\s*[:,]?\s*", re.I)) for short, rx in DAY_NAMES]
+AMPM = re.compile(r"(\d{1,2})(?:[:.](\d{2}))?\s*([AaPp])\.?\s*[Mm]\.?")
+
+
+def _clock(t: str) -> str:
+    t = AMPM.sub(lambda m: f"{(int(m.group(1)) % 12) + (12 if m.group(3).lower() == 'p' else 0):02d}:{m.group(2) or '00'}", t)
+    t = re.sub(r"(?<!\d)(\d)[:.](\d{2})", r"0\1:\2", t).replace(".", ":") if re.search(r"\d[.:]\d{2}", t) else t
+    t = re.sub(r"\s*(?:ถึง|to|–|—|-)\s*", "–", t)
+    t = re.sub(r"(\d{2}:\d{2})\s+(?=\d{1,2}:\d{2}–)", r"\1, ", t)  # two shifts without a separator
+    if re.search(r"24\s*(?:ชั่วโมง|ชม|hours?)", t, re.I):
+        return "24 ชม."
+    if re.search(r"ปิด|closed", t, re.I) and not re.search(r"\d", t):
+        return "ปิด"
+    return re.sub(r"\s*,\s*", ", ", t).strip(" ,")
+
+
+def normalize_hours(raw: str) -> str:
+    """'วันจันทร์: 08:00–18:00 | … | วันอาทิตย์: ปิด' (or English, 12-hour) → 'จ 08:00–18:00; …; อา ปิด', Monday first."""
+    days = {}
+    for part in re.split(r"\s*\|\s*|;\s*", raw or ""):
+        for short, rx in DAY_RX:
+            m = rx.match(part.strip())
+            if m:
+                days[short] = _clock(part.strip()[m.end():])
+                break
+    if len(days) < 5:  # not a weekly table
+        return ""
+    return "; ".join(f"{short} {days[short]}" for short, _ in DAY_NAMES if short in days and days[short])
+
+
 def merge_detail(row: dict, d: dict, url: str):
     d = {k: ICON.sub("", v).strip() if isinstance(v, str) else v for k, v in d.items()}
     if d.get("name"):
@@ -268,6 +318,8 @@ def merge_detail(row: dict, d: dict, url: str):
         row["address"] = d["address"]
     if d.get("website"):
         row["website"] = d["website"]
+    if d.get("hours"):
+        row["hours"] = normalize_hours(d["hours"])
     if d.get("star"):
         r = RATING.search(d["star"])
         if r:
@@ -280,6 +332,25 @@ def merge_detail(row: dict, d: dict, url: str):
     if row.get("lat") is None:
         row["lat"], row["lon"] = coords(url)
     row["detail_scraped"] = 1
+
+
+def upgrade_header(path: Path) -> None:
+    """A file written by an older version lacks newer columns (e.g. hours). Appending rows with the new
+    column list would shift every value, so rewrite the file once with the current header."""
+    if not path.exists():
+        return
+    with open(path, encoding="utf-8-sig", newline="") as f:
+        rd = csv.DictReader(f)
+        if rd.fieldnames == FIELDS:
+            return
+        rows = list(rd)
+    tmp = path.with_suffix(".upgrade.tmp")
+    with open(tmp, "w", encoding="utf-8-sig", newline="") as f:
+        w = csv.DictWriter(f, fieldnames=FIELDS, extrasaction="ignore")
+        w.writeheader()
+        w.writerows({k: r.get(k, "") or "" for k in FIELDS} for r in rows)
+    tmp.replace(path)
+    print(f"Upgraded {path.name} to the current column list ({len(rows)} rows kept).")
 
 
 # --------------------------------------------------------------------------- browser
@@ -326,9 +397,12 @@ class Scraper:
         OUT_DIR.mkdir(parents=True, exist_ok=True)
         # --shard k/N writes its own file (…_part2of3.csv); build.py merges every gmaps_shops_*.csv
         # --refresh-reviews writes its own file too (…_reviews.csv), so --resume-latest never picks the old file
-        suffix = (f"_part{args.shard[0]}of{args.shard[1]}" if args.shard else "") + ("_reviews" if args.refresh_reviews else "")
+        # --fetch-details writes …_details.csv
+        suffix = ((f"_part{args.shard[0]}of{args.shard[1]}" if args.shard else "")
+                  + ("_reviews" if args.refresh_reviews else "") + ("_details" if args.fetch_details else ""))
         existing = sorted(f for f in OUT_DIR.glob(f"gmaps_shops_*{suffix}.csv")
-                          if (args.shard or "_part" not in f.name) and (args.refresh_reviews or "_reviews" not in f.name))
+                          if (args.shard or "_part" not in f.name) and (args.refresh_reviews or "_reviews" not in f.name)
+                          and (args.fetch_details or "_details" not in f.name))
         self.out = Path(args.out) if args.out else (existing[-1] if args.resume_latest and existing
                                                     else OUT_DIR / f"gmaps_shops_{today}{suffix}.csv")
         self.progress_path = self.out.with_suffix(".progress.json")
@@ -344,6 +418,7 @@ class Scraper:
                 self.fails = json.load(f)
         self.seen: set[str] = set()
         self.has_rows: set[tuple[str, str]] = set()   # (province, district) with at least one row
+        upgrade_header(self.out)
         if self.out.exists():
             with open(self.out, encoding="utf-8-sig") as f:
                 for r in csv.DictReader(f):
@@ -640,8 +715,130 @@ class Scraper:
         finally:
             await ctx.close()
 
+    # ------------------------------------------------------------------ --fetch-details
+    def detail_targets(self) -> list[dict]:
+        """Shops on the map (data/processed/shops.csv from the last build) that have no opening hours yet
+        and are not in this run's file already."""
+        src = ROOT / "data" / "processed" / "shops.csv"
+        if not src.exists():
+            sys.exit("data/processed/shops.csv not found: run scripts/build.py first.")
+        with open(src, encoding="utf-8-sig") as f:
+            rows = [r for r in csv.DictReader(f) if r.get("place_key")]
+        if self.a.provinces:
+            rows = [r for r in rows if r.get("province_th") in self.a.provinces or r.get("province_en") in self.a.provinces]
+        rows = [r for r in rows if not r.get("hours") and r["place_key"] not in self.seen]
+        if self.a.shard:
+            k, n = self.a.shard
+            rows = rows[k - 1::n]
+        return rows
+
+    async def fetch_place(self, page, t: dict) -> dict:
+        key, name = t["place_key"], t.get("name", "")
+        url = t.get("gmaps_url") or ""
+        if not url.startswith("http"):
+            url = f"https://www.google.com/maps/search/?api=1&query={urllib.parse.quote(name)}&query_place_id={urllib.parse.quote(key)}"
+        await page.goto(url + ("&" if "?" in url else "?") + f"hl={self.a.hl}", wait_until="domcontentloaded", timeout=45000)
+        await check_blocked(page)
+        await page.wait_for_selector("h1", timeout=15000)
+        await page.wait_for_timeout(900)
+        d = await page.evaluate(JS_DETAIL)
+        if not d.get("hours"):  # hours table collapsed: open it and read again
+            for sel in ['[data-item-id="oh"]', '[jsaction*="openhours"]', '[aria-label*="เวลาทำการ"]', '[aria-label*="hours" i]']:
+                try:
+                    el = await page.query_selector(sel)
+                    if el:
+                        await el.click(timeout=2000)
+                        await page.wait_for_timeout(700)
+                        d = await page.evaluate(JS_DETAIL)
+                        if d.get("hours"):
+                            break
+                except Exception:
+                    pass
+        row = dict(place_key=key, name=name, gmaps_category="", rating=None, reviews=None, phone="", address="",
+                   lat=None, lon=None, website="", gmaps_url="", status="open", hours="")
+        merge_detail(row, d, page.url)
+        row["lat"] = row["lon"] = None  # keep the coordinates from the search (the page URL may hold the viewport)
+        return row
+
+    async def details_worker(self, n: int, browser, queue: asyncio.Queue, total: int):
+        who = f"[w{n}] " if self.a.workers > 1 else ""
+        ctx = await browser.new_context(locale="th-TH", timezone_id="Asia/Bangkok", viewport={"width": 1280, "height": 900})
+        page = await ctx.new_page()
+        await asyncio.sleep(n * 3)
+        try:
+            while True:
+                try:
+                    i, t = queue.get_nowait()
+                except asyncio.QueueEmpty:
+                    return
+                key = t["place_key"]
+                for attempt in range(4):
+                    await self.wait_unblocked()
+                    try:
+                        row = await self.fetch_place(page, t)
+                        break
+                    except Blocked:
+                        self.on_blocked(who)
+                    except Exception as e:
+                        row = None
+                        self.fails[key] = self.fails.get(key, 0) + 1
+                        self.save_fails()
+                        if self.fails[key] >= ACCEPT_EMPTY and self.streak == 0 and self.n_ok:
+                            # an isolated page that never loads (deleted place): stop retrying it. It still counts
+                            # toward the failure streak, so a run of failures (blocking) is never accepted wholesale.
+                            row = dict(place_key=key, name=t.get("name", ""), detail_scraped="failed")
+                            self.streak += 1
+                            break
+                        self.failed(who, key, t.get("name", "")[:40], f"{type(e).__name__}")
+                        await self.pause(3, 6)
+                        break
+                else:
+                    self.failed(who, key, t.get("name", "")[:40], "still blocked")
+                    row = None
+                if row is None:
+                    continue
+                if row.get("detail_scraped") != "failed":
+                    self.streak = 0
+                    self.n_ok += 1
+                self.n_hours += bool(row.get("hours"))
+                self.write([row], "", dict(pro=t.get("province_th", ""), amp=t.get("district_th", "")), None)
+                if self.n_new % 25 == 0:
+                    print(f"    {who}{len(self.seen):,}/{total:,} shops done · opening hours found for "
+                          f"{self.n_hours / max(self.n_new, 1):.0%} this run")
+                await self.pause(0.8, 2.0)
+        finally:
+            await ctx.close()
+
+    async def run_details(self):
+        from playwright.async_api import async_playwright
+        targets = self.detail_targets()
+        total = len(targets) + len(self.seen)
+        print(f"--fetch-details: {len(targets):,} shops to open ({len(self.seen):,} already in {rel(self.out)}), "
+              f"{self.a.workers} worker(s)\n")
+        queue: asyncio.Queue = asyncio.Queue()
+        for i, t in enumerate(targets, 1):
+            queue.put_nowait((i, t))
+        self.n_hours = self.n_ok = 0
+        async with async_playwright() as p:
+            mode = "show" if self.a.show else "headless" if self.a.headless else "offscreen"
+            browser = await launch_browser(p, self.a.browser, mode)
+            try:
+                await asyncio.gather(*(self.details_worker(w + 1, browser, queue, total) for w in range(self.a.workers)))
+            finally:
+                await browser.close()
+                self.fh.close()
+        left = len(self.detail_targets())
+        print(f"\n{self.n_new:,} shops opened this run (opening hours for {self.n_hours:,}); {len(self.seen):,} in {rel(self.out)}")
+        if left:
+            print(f"NOT FINISHED: {left:,} shops still to open. Run the same command again with --resume-latest.")
+            return 2
+        print("Finished: every shop on the map has been opened.")
+        return 0
+
     async def run(self):
         from playwright.async_api import async_playwright
+        if self.a.fetch_details:
+            return await self.run_details()
 
         areas = load_areas(self.a.provinces, self.a.districts)
         if self.a.refresh_reviews:
@@ -726,6 +923,10 @@ def main():
     ap.add_argument("--delay-max", type=float, default=5.0)
     ap.add_argument("--hl", default="th", help="Google interface language (th or en)")
     ap.add_argument("--out", help="output CSV (default: data/raw/gmaps/gmaps_shops_<today>.csv)")
+    ap.add_argument("--fetch-details", action="store_true",
+                    help="open the Google Maps page of every shop on the map that has no opening hours yet "
+                         "(needs data/processed/shops.csv from build.py); also fills review counts and phones. "
+                         "Writes gmaps_shops_<date>_details.csv")
     ap.add_argument("--refresh-reviews", action="store_true",
                     help="only re-search districts whose shops mostly lack review counts (scraped before the fix); "
                          "writes gmaps_shops_<date>_reviews.csv, which build.py merges over the older file")

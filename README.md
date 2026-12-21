@@ -37,6 +37,7 @@ python scripts\build.py
 The build produces `index.html`, `dist/artifact.html`, `dist/subdistricts.json`, and CSVs in
 `data/processed/`. `index.html` embeds the map data and can be served as a static page.
 Leaflet, base maps and fonts use external services, so network access may be required.
+Opening hours from existing input, when available, are shown in shop popups and the Excel copy.
 
 ## Sources and limitations
 
